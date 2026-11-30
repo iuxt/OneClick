@@ -30,6 +30,7 @@ playground.xcworkspace
 # .swiftpm
 
 .build/
+/scripts/__pycache__/
 
 # CocoaPods
 #

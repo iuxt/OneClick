@@ -4,11 +4,11 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "${1:-}" in
-    version|bump-version|bump-minor|bump-major)
+    version|get|check|sync|bump-version|bump-patch|bump-minor|bump-major)
         exec python3 "$ROOT_DIR/scripts/version.py" "$@"
         ;;
     '') ;;
-    *) printf '用法：./build.sh [version|bump-version|bump-minor|bump-major]\n' >&2; exit 1 ;;
+    *) printf '用法：./build.sh [version|check|sync|bump-patch|bump-minor|bump-major]\n' >&2; exit 1 ;;
 esac
 
 CONFIGURATION="${CONFIGURATION:-Release}"
@@ -72,6 +72,7 @@ if [[ "$BUILD_MODE" == developer ]]; then
     [[ "$SIGNING_IDENTITIES" =~ [[:xdigit:]]{40} ]] || fail '未找到可用的开发者签名证书。请先在 Xcode 中为两个 target 配置有权使用该 App Group 的 Team。'
 fi
 command -v python3 >/dev/null || fail '签名检查需要 python3（可由 Xcode 命令行工具提供）。'
+python3 "$ROOT_DIR/scripts/version.py" check
 
 log "构建 OneClick（${CONFIGURATION}，${BUILD_MODE}）"
 mkdir -p "$BUILD_DIR"

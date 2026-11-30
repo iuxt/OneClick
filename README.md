@@ -121,15 +121,20 @@ Optional overrides: `CONFIGURATION=Debug ./build.sh`,
 Version commands run without building or installing:
 
 ```bash
-./build.sh version       # Show the current X.Y.Z version
-./build.sh bump-version  # X.Y.Z -> X.Y.(Z+1)
-./build.sh bump-minor    # X.Y.Z -> X.(Y+1).0
-./build.sh bump-major    # X.Y.Z -> (X+1).0.0
+./scripts/version.py
+./scripts/version.py check
+./scripts/version.py sync
+./scripts/version.py bump-patch
+./scripts/version.py bump-minor
+./scripts/version.py bump-major
 ```
 
-These commands read and update the matching Debug/Release `MARKETING_VERSION`
-settings for the app and Finder extension. Bump commands print the new version;
-they do not commit, create tags, or push.
+The root `VERSION` file is the source of truth. After editing it, run `sync`
+to update the app and Finder extension's Debug and Release `MARKETING_VERSION`
+settings. Running `./scripts/version.py` prints the version, as does `get`.
+`check` verifies consistency without writing files. The existing
+`./build.sh version` and `./build.sh bump-version` commands are aliases for
+`get` and `bump-patch`.
 
 ### Requirements
 
@@ -158,16 +163,17 @@ xcodebuild -project OneClick.xcodeproj -scheme OneClick -configuration Release
 
 ### Publishing a Release
 
-Commit the version bump, then push a tag matching `./build.sh version` (for
-example `v2.3.4`) to trigger the release workflow. It builds an
-Apple Silicon app with ad-hoc signing, then uploads a DMG, an app ZIP, and SHA-256
-checksums to GitHub Releases with automatically generated release notes.
-Tags such as `v2.3.4-rc.1` create prereleases instead. The shared version script
-validates tags and requires their base version to match the committed project.
+Commit the updated `VERSION` and Xcode project together. When the version changes
+on `main`, GitHub Actions builds an Apple Silicon app with ad-hoc signing,
+creates the matching `vX.Y.Z` tag, and publishes the DMG, app ZIP, SHA-256
+checksums, and generated release notes. Tags that record a different commit are preserved.
+
+Run `bash scripts/build.py` to build the same packages locally in
+`.build/release/packages/`.
 
 No Apple developer account or signing secrets are required. These builds are not
 notarized; the first launch may need approval in macOS Privacy & Security.
-See the [release guide](docs/releasing.md) for installation, tag commands, and retries.
+See the [release guide](docs/releasing.md) for packaging, installation, and retries.
 
 ### 🌐 Localization
 

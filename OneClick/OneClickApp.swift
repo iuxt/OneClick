@@ -30,7 +30,7 @@ struct OneClickApp: App {
     @StateObject private var updateManager = UpdateManager(
         owner: "iuxt",
         repo: "OneClick",
-        currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+        currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     )
 
     var body: some Scene {

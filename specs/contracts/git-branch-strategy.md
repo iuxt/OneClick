@@ -73,8 +73,8 @@ git checkout -b v1
 git checkout main
 git merge dev
 
-# 3. 发布 v2 版本
-git tag v2.0.0
+# 3. 推送 main，VERSION 变动会触发 GitHub Release 并创建 v2.0.0 标签
+git push origin main
 
 # 4. 同步到 store 分支（App Store 适配）
 git checkout store
@@ -116,7 +116,7 @@ graph LR
 
 - **永远是当前已发布版本的稳定分支**
 - 只接受从 `dev` 分支的合并
-- 每次合并前必须打标签（如 `v2.0.0`）
+- `VERSION` 变动合入后，发布工作流自动创建版本标签（如 `v2.0.0`）
 - 发布新版本前，先将原 `main` 分支创建为维护分支
 
 ### dev 分支
