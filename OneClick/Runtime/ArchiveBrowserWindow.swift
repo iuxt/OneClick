@@ -129,7 +129,7 @@ final class ArchiveBrowserModel: ObservableObject {
         guard !closed, !verifying, !extracting, !dragExtracting else { return }
         task?.cancel()
         self.password = password
-        verificationPassed = false; verificationError = nil
+        clearVerificationResult()
         error = nil; needsPassword = false; loading = true
         task = Task { [weak self] in
             guard let self else { return }
@@ -264,8 +264,7 @@ final class ArchiveBrowserModel: ObservableObject {
     func verify() {
         guard !closed, !loading, !extracting, !verifying, !dragExtracting else { return }
         verifying = true
-        verificationPassed = false
-        verificationError = nil
+        clearVerificationResult()
         verificationNeedsPassword = false
         let password = self.password
         verificationTask = Task { [weak self] in
@@ -287,6 +286,11 @@ final class ArchiveBrowserModel: ObservableObject {
                 }
             }
         }
+    }
+
+    func clearVerificationResult() {
+        verificationPassed = false
+        verificationError = nil
     }
 
     func canDrag(_ entry: ArchiveEntry) -> Bool {
@@ -346,7 +350,7 @@ struct ArchiveBrowserView: View {
             header
             Divider()
             VStack(spacing: 12) {
-                operationStatus
+                extractionStatus
                 if model.needsPassword { passwordPrompt }
                 workspace
             }
@@ -356,6 +360,11 @@ struct ArchiveBrowserView: View {
             .background(.primary.opacity(0.025))
         }
         .background(Color(nsColor: .windowBackgroundColor))
+        .overlay(alignment: .bottomTrailing) {
+            verificationToast
+                .padding(24)
+                .allowsHitTesting(false)
+        }
         .buttonStyle(.bordered)
         .task { model.load() }
         .onChange(of: model.selection) { model.showPreview() }
@@ -389,41 +398,64 @@ struct ArchiveBrowserView: View {
         .padding(.vertical, 14)
     }
 
-    @ViewBuilder private var operationStatus: some View {
-        if model.extracting || model.dragExtracting {
-            statusBanner { ProgressView(AppLocalization.localized("Extracting…")).controlSize(.small) }
-        } else if model.verifying {
-            statusBanner { ProgressView(AppLocalization.localized("Verifying archive…")).controlSize(.small) }
-        } else if model.extractionError != nil || model.verificationError != nil || model.verificationPassed {
-            statusBanner {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let error = model.extractionError {
+    @ViewBuilder private var verificationToast: some View {
+        if model.verifying || model.verificationPassed || model.verificationError != nil {
+            let shape = RoundedRectangle(cornerRadius: 12)
+            Group {
+                if model.verifying {
+                    ProgressView(AppLocalization.localized("Verifying archive…")).controlSize(.small)
+                } else {
+                    let error = model.verificationError
+                    let message = error == nil
+                        ? AppLocalization.localized("Archive verification passed. No errors found.")
+                        : AppLocalization.localized("Archive verification failed.")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(message, systemImage: error == nil ? "checkmark.shield" : "exclamationmark.triangle")
+                            .foregroundStyle(error == nil ? Color.green : Color.red)
+                        if let error {
+                            Text(error)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(4)
+                        }
+                    }
+                    .task {
+                        AccessibilityNotification.Announcement(message).post()
+                        do {
+                            try await Task.sleep(for: .seconds(error == nil ? 3 : 7))
+                            try Task.checkCancellation()
+                            model.clearVerificationResult()
+                        } catch { /* Starting another verification or closing the window cancels dismissal. */ }
+                    }
+                }
+            }
+            .font(.callout)
+            .frame(maxWidth: 370, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(.regularMaterial, in: shape)
+            .overlay { shape.strokeBorder(.secondary.opacity(0.18)) }
+            .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+        }
+    }
+
+    @ViewBuilder private var extractionStatus: some View {
+        if model.extracting || model.dragExtracting || model.extractionError != nil {
+            OneClickPanel {
+                Group {
+                    if model.extracting || model.dragExtracting {
+                        ProgressView(AppLocalization.localized("Extracting…")).controlSize(.small)
+                    } else if let error = model.extractionError {
                         Label(error, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.red)
                             .textSelection(.enabled)
                     }
-                    if let error = model.verificationError {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Label(AppLocalization.localized("Archive verification failed."), systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.red)
-                            Text(error).foregroundStyle(.secondary).textSelection(.enabled)
-                        }
-                    } else if model.verificationPassed {
-                        Label(AppLocalization.localized("Archive verification passed. No errors found."), systemImage: "checkmark.shield")
-                            .foregroundStyle(.green)
-                    }
                 }
-            }
-        }
-    }
-
-    private func statusBanner<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
-        OneClickPanel {
-            content()
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
+            }
         }
     }
 

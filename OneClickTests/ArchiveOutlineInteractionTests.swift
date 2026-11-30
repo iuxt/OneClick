@@ -61,6 +61,32 @@ struct ArchiveOutlineInteractionTests {
         #expect(model.previewText == contents)
     }
 
+    @Test func verificationToastPreservesOutlineLayoutAndDismisses() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("oneclick-verification-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("notes.txt")
+        try Data("Archive contents".utf8).write(to: file)
+        let archive = try await ArchiveService.perform(ArchiveRequest(operation: .zip, urls: [file]))
+        let model = ArchiveBrowserModel(url: archive)
+        defer { model.close() }
+        let host = NSHostingView(rootView: ArchiveBrowserView(model: model, close: {}))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1060, height: 500),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        model.load()
+        try await waitUntil(host) { !model.loading && Self.outline(in: host) != nil }
+        let scroll = try #require(Self.outline(in: host)?.enclosingScrollView)
+        let originalFrame = scroll.convert(scroll.bounds, to: host)
+
+        model.verify()
+        try await waitUntil(host) { model.verificationPassed && !model.verifying }
+        #expect(scroll.convert(scroll.bounds, to: host) == originalFrame)
+        try await waitUntil(host) { !model.verificationPassed }
+        #expect(scroll.convert(scroll.bounds, to: host) == originalFrame)
+    }
+
     private static func outline(in view: NSView) -> NSOutlineView? {
         if let outline = view as? NSOutlineView { return outline }
         for child in view.subviews {
