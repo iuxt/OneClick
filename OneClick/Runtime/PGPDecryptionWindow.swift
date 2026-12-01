@@ -160,7 +160,13 @@ private struct PGPDecryptionFileDetails: View {
                     if let identity = signature.identity { Text(identity).textSelection(.enabled) }
                     Text(signature.fingerprint ?? signature.keyID)
                         .font(.caption.monospaced()).textSelection(.enabled)
-                    Text(appLocalized: signature.statusKey).font(.callout).foregroundStyle(.secondary)
+                    if signature.status == "valid" {
+                        Label(AppLocalization.localized(signature.statusKey), systemImage: "checkmark.circle.fill")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(.green)
+                    } else {
+                        Text(appLocalized: signature.statusKey).font(.callout).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
