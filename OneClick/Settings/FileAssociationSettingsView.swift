@@ -3,44 +3,67 @@ import CoreServices
 import SwiftUI
 import UniformTypeIdentifiers
 
-nonisolated struct ArchiveAssociationFormat: Identifiable, Sendable {
+nonisolated struct FileAssociationFormat: Identifiable, Sendable {
     let id: String
     let typeID: String
-    static let all: [Self] = [
+    var filenameExtensions: Set<String> = []
+    static let archives: [Self] = [
         Self(id: "ZIP", typeID: "public.zip-archive"),
         Self(id: "7Z", typeID: "org.7-zip.7-zip-archive"),
         Self(id: "RAR", typeID: "com.rarlab.rar-archive"),
         Self(id: "TAR", typeID: "public.tar-archive"),
         Self(id: "TGZ", typeID: "org.gnu.gnu-zip-tar-archive"),
     ]
+    static let pgp: [Self] = [
+        Self(id: ".pgp, .gpg", typeID: PGPEncryptedFile.typeID, filenameExtensions: PGPEncryptedFile.extensions)
+    ]
+
+    var contentTypes: Set<UTType> {
+        guard let declared = UTType(typeID) else { return [] }
+        guard !filenameExtensions.isEmpty else { return [declared] }
+        return Set(filenameExtensions.map { ext in
+            if let type = UTType(filenameExtension: ext), !type.isDynamic { return type }
+            return declared
+        })
+    }
 
     @concurrent
-    static func associatedFormats(bundleID: String) async -> Set<String> {
-        Set(all.filter { format in
-            guard let handler = LSCopyDefaultRoleHandlerForContentType(format.typeID as CFString, .viewer)?.takeRetainedValue() else { return false }
-            return (handler as String).caseInsensitiveCompare(bundleID) == .orderedSame
+    static func associatedFormats(_ formats: [Self], bundleID: String) async -> Set<String> {
+        Set(formats.filter { format in
+            let types = format.contentTypes
+            return !types.isEmpty && types.allSatisfy { type in
+                guard let handler = LSCopyDefaultRoleHandlerForContentType(type.identifier as CFString, .viewer)?.takeRetainedValue() else { return false }
+                return (handler as String).caseInsensitiveCompare(bundleID) == .orderedSame
+            }
         }.map(\.id))
     }
 }
 
 @available(macOS 27, *)
-struct ArchiveAssociationView: View {
+struct FileAssociationSettingsView: View {
+    let title: String
+    let footer: String
+    let formats: [FileAssociationFormat]
     @Environment(\.isSettingsPageActive) private var isActive
-    @State private var selected: Set<String> = ["ZIP", "7Z", "RAR"]
+    @State private var selected: Set<String>
     @State private var associated: Set<String> = []
     @State private var associating = false
     @State private var result: String?
 
+    init(title: String, footer: String, formats: [FileAssociationFormat], initiallySelected: Set<String> = []) {
+        self.title = title
+        self.footer = footer
+        self.formats = formats
+        _selected = State(initialValue: initiallySelected)
+    }
+
     var body: some View {
-        SettingsSection(
-            title: "Archive Formats",
-            footer: "Choose formats to open with OneClick by default. Double-clicking an associated archive opens the file browser and preview window."
-        ) {
+        SettingsSection(title: title, footer: footer) {
             Button(AppLocalization.localized("Associate Selected Formats"), systemImage: "link") { associate() }
                 .buttonStyle(.borderedProminent)
                 .disabled(selected.isEmpty || associating)
         } content: {
-            ForEach(ArchiveAssociationFormat.all) { format in
+            ForEach(formats) { format in
                 SettingsRow {
                     Toggle(format.id, isOn: Binding(
                         get: { selected.contains(format.id) },
@@ -71,7 +94,7 @@ struct ArchiveAssociationView: View {
     }
 
     private func refresh() async {
-        let formats = await ArchiveAssociationFormat.associatedFormats(bundleID: Bundle.main.bundleIdentifier ?? "")
+        let formats = await FileAssociationFormat.associatedFormats(formats, bundleID: Bundle.main.bundleIdentifier ?? "")
         guard !Task.isCancelled else { return }
         associated = formats
     }
@@ -79,17 +102,23 @@ struct ArchiveAssociationView: View {
     private func associate() {
         associating = true
         result = nil
-        let formats = selected
+        let selection = selected
         Task {
             var failures: [String] = []
             var updated: Set<String> = []
-            for format in ArchiveAssociationFormat.all where formats.contains(format.id) {
-                guard let type = UTType(format.typeID) else { failures.append(format.id); continue }
-                do {
-                    try await NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: type)
-                    updated.insert(format.id)
+            for format in formats where selection.contains(format.id) {
+                let types = format.contentTypes
+                guard !types.isEmpty else { failures.append(format.id); continue }
+                var failed = false
+                for type in types.sorted(by: { $0.identifier < $1.identifier }) {
+                    do {
+                        try await NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: type)
+                    } catch {
+                        failed = true
+                        failures.append(format.id + ": " + error.localizedDescription)
+                    }
                 }
-                catch { failures.append(format.id + ": " + error.localizedDescription) }
+                if !failed { updated.insert(format.id) }
             }
             await refresh()
             // An accepted request is not sufficient: verify the effective handler.

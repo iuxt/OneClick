@@ -32,10 +32,12 @@ nonisolated enum SettingsBackupError: LocalizedError {
 @MainActor
 final class SettingsManagementService {
     static let booleanKeys = ["foldAppsMenu", "foldActionsMenu", "foldArchivesMenu", "foldNewFileMenu",
-                              "foldCommonDirMenu", "showCommonDirs", Key.showMenuBarExtra, "archiveExcludeFiles"]
+                              "foldCommonDirMenu", "showCommonDirs", Key.showMenuBarExtra, "archiveExcludeFiles",
+                              PGPOutputFormat.separateFilesKey]
     static let integerKeys = ["appIconStyle", "archiveCompressionLevel", "archiveCompressionThreads"]
     static let stringKeys = ["archiveCompressionFormat", "archiveExclusionList",
-                             Key.globalApplicationArgumentsString, Key.globalApplicationEnvironmentString]
+                             Key.globalApplicationArgumentsString, Key.globalApplicationEnvironmentString,
+                             PGPOutputFormat.preferenceKey]
     static let dataKeys = [InputMethodService.storageKey]
 
     private let config: ConfigService
@@ -124,6 +126,9 @@ final class SettingsManagementService {
         }
         if let value = backup.integers["archiveCompressionThreads"], value < 0 { throw SettingsBackupError.invalidBackup }
         if let value = backup.strings["archiveCompressionFormat"], ArchiveCompressionFormat(rawValue: value) == nil { throw SettingsBackupError.invalidBackup }
+        if let value = backup.strings[PGPOutputFormat.preferenceKey], PGPOutputFormat(rawValue: value) == nil {
+            throw SettingsBackupError.invalidBackup
+        }
     }
 }
 

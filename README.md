@@ -27,6 +27,7 @@ An everyday Mac toolkit for Finder right-click actions, archive browsing and inp
 - [x] **Copy Path** — Copy the full path of selected files or folders to clipboard.
 - [x] **File Checksums** — Right-click selected files to calculate MD5, SHA1, and SHA256 with bounded multi-core parallelism, streaming reads, progress, cancellation, and copyable results. Available by default; toggle it in Settings → Actions.
 - [x] **Compress / Extract** — Right-click files or folders to create ZIP, 7Z, TAR.GZ, AES-256 encrypted ZIP, or encrypted 7Z archives. ZIP and 7Z can be created as one combined archive or one archive per selected item, with verified “compress and delete originals” variants. Extract ZIP, 7Z, RAR (including password-protected archives), TAR and other common formats into separate folders alongside the originals. Includes password prompts and retry, batch extraction, cancellation, automatic naming on collisions, and Show in Finder. Enable or disable each action in Settings → Actions; no Keka or Homebrew installation required. See [archive support](docs/archives.md) for format and password details.
+- [x] **PGP Signing, Encryption and Decryption** — OneClick includes its own OpenPGP engine. In Settings → OpenPGP → Key Management, import public or private OpenPGP key files, or generate a key pair. To bring keys over from GnuPG, export them as OpenPGP key files and import those files in OneClick. OneClick stores its keyring in `~/Library/Application Support/OneClick/OpenPGP/`. Under PGP Preferences, enable **Sign/Encrypt with PGP…** in Finder and choose the output format and file grouping. The dialog supports detached signatures and lets you combine signing, multiple recipients and password encryption in one output file. Under File Associations, associate `.pgp` and `.gpg` to decrypt files with a double-click. Decrypted files are saved beside the originals.
 - [x] **Delete Direct** — Delete files or folders directly, bypassing Trash. OneClick asks for confirmation first; hold **Option** while choosing the action to skip it.
 - [x] **Hide / Unhide** — Toggle file visibility in Finder.
 - [x] **AirDrop** — Share files instantly via AirDrop.
@@ -72,7 +73,7 @@ Get the latest release from the [Releases page](https://github.com/iuxt/OneClick
 
 Download the `.dmg`, open it, and drag **OneClick** to your Applications folder.
 
-> **Note:** On first launch, you may need to enable the Finder extension in **System Settings → Privacy & Security → Extensions → Added Extensions**.
+> **Note:** On first launch, enable OneClick under **System Settings → General → Login Items & Extensions → Extensions → Finder**. See [Finder menu troubleshooting](docs/oneclick-extension-records.md).
 
 ### Build from Source
 
@@ -82,7 +83,7 @@ cd OneClick
 open OneClick.xcodeproj
 ```
 
-- Requires **Xcode 27+** and **macOS 27+**
+- Requires **Xcode 27+**, **macOS 27+**, and **Go 1.26+** to build the bundled OpenPGP engine
 - Select the **OneClick** scheme, then **Product → Build** (⌘B)
 - The FinderSync extension will be automatically registered
 

@@ -65,7 +65,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var pluginRunning: Bool { pluginActivity.isActive() }
 
     let messager = Messager.shared
-    private var openedArchiveDuringLaunch = false
+    private var openedFileDuringLaunch = false
 
     override init() {
         super.init()
@@ -111,7 +111,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         logger.info("launch decision: hintClick=\(isHintClickLaunch, privacy: .public) bootLaunch=\(isBootLaunch, privacy: .public) uptime=\(Int(processInfo.systemUptime), privacy: .public)s openSettings=\(willOpenSettings, privacy: .public)")
         if willOpenSettings {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                if !self.openedArchiveDuringLaunch {
+                if !self.openedFileDuringLaunch {
                     NotificationCenter.default.post(name: .openSettingsRequested, object: nil)
                 }
             }
@@ -219,8 +219,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        openedArchiveDuringLaunch = true
-        for url in urls { ArchiveBrowserPresenter.shared.open(url) }
+        openedFileDuringLaunch = true
+        let grouped = Dictionary(grouping: urls, by: PGPEncryptedFile.matches)
+        if let files = grouped[true] { PGPDecryptionWindowPresenter.shared.open(files) }
+        for url in grouped[false] ?? [] { ArchiveBrowserPresenter.shared.open(url) }
     }
 
     /// 迁移旧的"开机登录"设置。

@@ -181,7 +181,9 @@ class AppState: ObservableObject, ActionStateProviding {
         })
     }
 
-    @MainActor func toggleActionItem() {
+    func setActionItemEnabled(rid: String, enabled: Bool) {
+        guard let index = actions.firstIndex(where: { $0.id == rid }), actions[index].enabled != enabled else { return }
+        actions[index].enabled = enabled
         persist()
     }
 
@@ -197,7 +199,7 @@ class AppState: ObservableObject, ActionStateProviding {
 
     /// Reorder only the visible category, retaining every other category's slots.
     @MainActor func moveActions(from source: IndexSet, to destination: Int, archives: Bool) {
-        let slots = actions.indices.filter { actions[$0].isArchive == archives }
+        let slots = actions.indices.filter { isActionInList(actions[$0], archives: archives) }
         var items = slots.map { actions[$0] }
         items.move(fromOffsets: source, toOffset: destination)
         for (slot, item) in zip(slots, items) { actions[slot] = item }
@@ -206,10 +208,18 @@ class AppState: ObservableObject, ActionStateProviding {
     }
 
     @MainActor func resetActionItems(archives: Bool) {
-        actions.removeAll { $0.isArchive == archives }
-        actions.append(contentsOf: RCAction.all.filter { $0.isArchive == archives })
+        actions.removeAll { isActionInList($0, archives: archives) }
+        actions.append(contentsOf: RCAction.all.filter { isActionInList($0, archives: archives) })
         for index in actions.indices { actions[index].idx = index }
         persist()
+    }
+
+    func actionItems(archives: Bool) -> [RCAction] {
+        actions.filter { isActionInList($0, archives: archives) }
+    }
+
+    private func isActionInList(_ action: RCAction, archives: Bool) -> Bool {
+        action.id != RCAction.pgpEncryptID && action.isArchive == archives
     }
 
     @MainActor func resetFiletypeItems() {

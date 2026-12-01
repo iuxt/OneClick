@@ -23,7 +23,7 @@
 bash scripts/build.py
 ```
 
-打包脚本使用 Xcode 27 构建 macOS 27+ 的 Apple Silicon（arm64）版本，并使用 ad-hoc 签名。产物默认放在 `.build/release/packages/`，可用 `--build-dir` 指定构建目录。默认先校验版本一致性，`--no-check` 可跳过这一步。以 `3.0.1` 为例，产物包括：
+打包需要 Xcode 27 和 Go 1.26 或更新版本。脚本构建 macOS 27+ 的 Apple Silicon（arm64）版本，嵌入 OpenPGP 引擎，并使用 ad-hoc 签名。产物默认放在 `.build/release/packages/`，可用 `--build-dir` 指定构建目录。默认先校验版本一致性，`--no-check` 可跳过这一步。以 `3.0.1` 为例，产物包括：
 
 ```text
 OneClick-v3.0.1.dmg

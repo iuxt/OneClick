@@ -21,11 +21,13 @@ final class ActionService {
     private let confirmation: DeleteConfirmationProviding
     private let checksums: ChecksumPresenting
     private let archives: ArchivePresenting
+    private let pgp: PGPEncryptionPresenting
     private let openCreatedFile: @MainActor (URL, URL) async throws -> Void
 
     init(state: ActionStateProviding, permission: PermissionProviding, confirmation: DeleteConfirmationProviding,
          checksums: ChecksumPresenting = ChecksumWindowPresenter.shared,
          archives: ArchivePresenting = ArchiveWindowPresenter.shared,
+         pgp: PGPEncryptionPresenting = PGPEncryptionWindowPresenter.shared,
          openCreatedFile: @escaping @MainActor (URL, URL) async throws -> Void = { file, application in
              _ = try await NSWorkspace.shared.open([file], withApplicationAt: application,
                                                   configuration: NSWorkspace.OpenConfiguration())
@@ -35,6 +37,7 @@ final class ActionService {
         self.confirmation = confirmation
         self.checksums = checksums
         self.archives = archives
+        self.pgp = pgp
         self.openCreatedFile = openCreatedFile
     }
 
@@ -122,6 +125,9 @@ final class ActionService {
             await showAirDrop(target, trigger)
         case "checksum":
             await showChecksums(target)
+        case RCAction.pgpEncryptID:
+            guard trigger == "ctx-items", rcitem.enabled else { return }
+            await showPGPEncryption(target)
         case "compress-zip-separately", "compress-7z-separately":
             guard trigger == "ctx-items" else { return }
             await showArchives(target, operation: rcitem.id == "compress-zip-separately" ? .zip : .sevenZip,
@@ -190,6 +196,21 @@ final class ActionService {
             inputs.append(ChecksumInput(url: target.url, error: allowed ? nil : AppLocalization.localized("File access was not granted.")))
         }
         checksums.show(inputs: inputs)
+    }
+
+    private func showPGPEncryption(_ paths: [String]) async {
+        let targets = await FileActionWorker.inspect(paths)
+        guard !targets.isEmpty else { return }
+        var decisions: [URL: Bool] = [:]
+        for target in targets {
+            guard await authorize(target.directory, decisions: &decisions) else {
+                showFileFailures([FileActionWorker.Failure(
+                    url: target.url, message: AppLocalization.localized("File access was not granted.")
+                )])
+                return
+            }
+        }
+        pgp.show(files: targets.map(\.url))
     }
 
     func showAirDrop(_ target: [String], _ trigger: String) async {

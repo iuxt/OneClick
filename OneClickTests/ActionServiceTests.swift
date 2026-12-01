@@ -82,6 +82,31 @@ final class ActionServiceTests {
         func show(requests: [ArchiveRequest]) { self.requests = requests }
     }
 
+    @MainActor
+    private final class MockPGP: PGPEncryptionPresenting {
+        var selections: [[URL]] = []
+        func show(files: [URL]) { selections.append(files) }
+    }
+
+    @Test func pgpDispatchRequiresAnEnabledActionAndAFileSelection() async {
+        let state = MockState()
+        state.actions = [.pgpEncrypt]
+        let permission = MockPermission()
+        permission.hasAccessResult = true
+        let pgp = MockPGP()
+        let service = ActionService(state: state, permission: permission, confirmation: MockConfirmation(), pgp: pgp)
+        let paths = ["/tmp/oneclick-pgp/a.txt", "/tmp/oneclick-pgp/b.txt"]
+        await service.actionHandler(rid: RCAction.pgpEncryptID, target: paths, trigger: "ctx-container")
+        await service.actionHandler(rid: RCAction.pgpEncryptID, target: [], trigger: "ctx-items")
+        #expect(pgp.selections.isEmpty)
+        await service.actionHandler(rid: RCAction.pgpEncryptID, target: paths, trigger: "ctx-items")
+        #expect(pgp.selections.map { $0.map(\.path) } == [paths])
+        #expect(permission.accessChecks == 1)
+        state.actions[0].enabled = false
+        await service.actionHandler(rid: RCAction.pgpEncryptID, target: paths, trigger: "ctx-items")
+        #expect(pgp.selections.count == 1)
+    }
+
     @Test func newFileOpensWithItsConfiguredApplication() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("oneclick-created-open-\(UUID())")

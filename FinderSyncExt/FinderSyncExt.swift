@@ -454,6 +454,7 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
                 // 折叠：使用子菜单
                 let actionsTitle = AppLocalization.localized("Actions")
                 let actionsSubMenu = NSMenu(title: actionsTitle)
+                actionsSubMenu.autoenablesItems = false
                 for action in regularActions {
                     let item = makeActionItem(action)
                     actionsSubMenu.addItem(item)
@@ -623,6 +624,11 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
         if action.id == "checksum" {
             let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
             item.isEnabled = isHostAppRunning && currentMenuKind == .contextualMenuForItems && !selected.isEmpty
+        }
+        if action.id == RCAction.pgpEncryptID {
+            let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+            item.isEnabled = isHostAppRunning && currentMenuKind == .contextualMenuForItems
+                && !selected.isEmpty && !selected.contains(where: \.hasDirectoryPath)
         }
         if RCAction.archiveIDs.contains(action.id) {
             let selected = FIFinderSyncController.default().selectedItemURLs() ?? []

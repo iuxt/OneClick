@@ -192,7 +192,7 @@
 				5C8A28D62F83D65900FE687C /* Sources */,
 				5C8A28D72F83D65900FE687C /* Frameworks */,
 				5C8A28D82F83D65900FE687C /* Resources */,
-				7A1100000000000000000001 /* Embed Archive Tool */,
+				7A1100000000000000000001 /* Embed Bundled Helpers */,
 				5C8A29202F83D74A00FE687C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -325,13 +325,19 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		7A1100000000000000000001 /* Embed Archive Tool */ = {
+		7A1100000000000000000001 /* Embed Bundled Helpers */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = ();
 			inputPaths = (
 				"$(SRCROOT)/scripts/embed-archive-tool.sh",
+				"$(SRCROOT)/scripts/embed-openpgp.sh",
+				"$(SRCROOT)/Vendor/OpenPGP/go.mod",
+				"$(SRCROOT)/Vendor/OpenPGP/go.sum",
+				"$(SRCROOT)/Vendor/OpenPGP/main.go",
+				"$(SRCROOT)/Vendor/OpenPGP/keyring.go",
+				"$(SRCROOT)/Vendor/OpenPGP/messages.go",
 				"$(SRCROOT)/Vendor/7zip/7zz",
 				"$(SRCROOT)/Vendor/7zip/7z.sfx",
 				"$(SRCROOT)/Vendor/7zip/7zz.entitlements",
@@ -347,14 +353,15 @@
 				"$(SRCROOT)/Vendor/pigz/LICENSE.txt",
 				"$(SRCROOT)/Vendor/pigz/README.md",
 			);
-			name = "Embed Archive Tool";
+			name = "Embed Bundled Helpers";
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/7zip",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/OpenPGP",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "\"$SRCROOT/scripts/embed-archive-tool.sh\"\n";
+			shellScript = "\"$SRCROOT/scripts/embed-archive-tool.sh\" && /bin/bash \"$SRCROOT/scripts/embed-openpgp.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

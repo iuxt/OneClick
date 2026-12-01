@@ -36,7 +36,7 @@ struct ActionSettingsList<Actions: View>: View {
     var body: some View {
         SettingsCollection(
             title: "Menu Items",
-            items: appState.actions.filter { $0.isArchive == archives },
+            items: appState.actionItems(archives: archives),
             move: { appState.moveActions(from: $0, to: $1, archives: archives) },
             actions: actions
         ) { item, reordering in
@@ -47,11 +47,7 @@ struct ActionSettingsList<Actions: View>: View {
             if !reordering {
                 Toggle(item.displayName, isOn: Binding(
                     get: { appState.getActionItem(rid: item.id)?.enabled ?? item.enabled },
-                    set: { enabled in
-                        guard let index = appState.actions.firstIndex(where: { $0.id == item.id }) else { return }
-                        appState.actions[index].enabled = enabled
-                        appState.toggleActionItem()
-                    }
+                    set: { appState.setActionItemEnabled(rid: item.id, enabled: $0) }
                 ))
                 .labelsHidden()
             }

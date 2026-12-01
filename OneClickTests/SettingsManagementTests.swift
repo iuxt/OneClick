@@ -44,6 +44,8 @@ struct SettingsManagementTests {
             ])
             defaults.set(true, forKey: "foldArchivesMenu")
             defaults.set(9, forKey: "archiveCompressionLevel")
+            defaults.set(PGPOutputFormat.asc.rawValue, forKey: PGPOutputFormat.preferenceKey)
+            defaults.set(false, forKey: PGPOutputFormat.separateFilesKey)
             var input = InputMethodConfiguration()
             input.enabled = true
             input.rules = [InputMethodRule(bundleID: "editor", name: "Editor", sourceID: "test-source")]
@@ -54,6 +56,7 @@ struct SettingsManagementTests {
             try Data("changed later".utf8).write(to: template)
             defaults.set(false, forKey: "foldArchivesMenu")
             defaults.set(true, forKey: "archiveExcludeFiles")
+            defaults.set(true, forKey: PGPOutputFormat.separateFilesKey)
             let restored = try await service.restore(from: backup)
             #expect(restored.apps.first?.arguments == app.arguments)
             #expect(restored.apps.first?.environment == app.environment)
@@ -72,6 +75,8 @@ struct SettingsManagementTests {
             #expect(defaults.bool(forKey: "foldArchivesMenu"))
             #expect(defaults.integer(forKey: "archiveCompressionLevel") == 9)
             #expect(defaults.object(forKey: "archiveExcludeFiles") == nil)
+            #expect(defaults.string(forKey: PGPOutputFormat.preferenceKey) == PGPOutputFormat.asc.rawValue)
+            #expect(!defaults.bool(forKey: PGPOutputFormat.separateFilesKey))
             #expect(try JSONDecoder().decode(InputMethodConfiguration.self, from: #require(defaults.data(forKey: InputMethodService.storageKey))) == input)
             #expect(defaults.string(forKey: "unrelated-cache") == "keep me")
         }

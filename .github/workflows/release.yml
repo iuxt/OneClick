@@ -34,6 +34,13 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: python3 scripts/deploy.py plan --before "$BEFORE" >> "$GITHUB_OUTPUT"
 
+      - name: Set Up Go
+        if: steps.release.outputs.publish == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: Vendor/OpenPGP/go.sum
+
       - name: Select Xcode
         if: steps.release.outputs.publish == 'true'
         run: |

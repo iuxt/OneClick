@@ -16,6 +16,9 @@ enum Tabs: String, CaseIterable, Identifiable {
     case archives = "Compression"
     case archiveMenu = "Context Menu"
     case archiveAssociations = "File Associations"
+    case pgpPreferences = "PGP Preferences"
+    case pgpKeys = "Key Management"
+    case pgpAssociations = "PGP File Associations"
     case inputMethods = "Switching Preferences"
     case inputRules = "Application Rules"
     case newFile = "New File"
@@ -23,7 +26,7 @@ enum Tabs: String, CaseIterable, Identifiable {
     case about = "About"
 
     var id: String { rawValue }
-    var titleKey: String { rawValue }
+    var titleKey: String { self == .pgpAssociations ? "File Associations" : rawValue }
 
     var icon: String {
         switch self {
@@ -37,6 +40,9 @@ enum Tabs: String, CaseIterable, Identifiable {
         case .archives: "archivebox"
         case .archiveMenu: "list.bullet"
         case .archiveAssociations: "doc.zipper"
+        case .pgpPreferences: "lock.doc"
+        case .pgpKeys: "key"
+        case .pgpAssociations: "doc.badge.gearshape"
         case .newFile: "doc.badge.plus"
         case .cdirs: "folder"
         case .about: "info.circle"
@@ -47,6 +53,7 @@ enum Tabs: String, CaseIterable, Identifiable {
         switch self {
         case .actions, .apps, .newFile, .cdirs: .rightClickTools
         case .archives, .archiveMenu, .archiveAssociations: .archives
+        case .pgpPreferences, .pgpKeys, .pgpAssociations: .openPGP
         case .inputMethods, .inputRules: .inputMethods
         case .general, .permissions, .management, .about: .general
         }
@@ -54,7 +61,7 @@ enum Tabs: String, CaseIterable, Identifiable {
 }
 
 enum SettingsModule: String, CaseIterable, Identifiable {
-    case rightClickTools, archives, inputMethods, general
+    case rightClickTools, archives, openPGP, inputMethods, general
 
     var id: String { rawValue }
 
@@ -62,6 +69,7 @@ enum SettingsModule: String, CaseIterable, Identifiable {
         switch self {
         case .rightClickTools: "Right-click Tools"
         case .archives: "Archive Tools"
+        case .openPGP: "OpenPGP"
         case .inputMethods: "Input Method Switching"
         case .general: "General"
         }
@@ -71,6 +79,7 @@ enum SettingsModule: String, CaseIterable, Identifiable {
         switch self {
         case .rightClickTools: .blue
         case .archives: .orange
+        case .openPGP: .teal
         case .inputMethods: .purple
         case .general: .gray
         }
@@ -80,6 +89,7 @@ enum SettingsModule: String, CaseIterable, Identifiable {
         switch self {
         case .rightClickTools: [.actions, .apps, .newFile, .cdirs]
         case .archives: [.archives, .archiveMenu, .archiveAssociations]
+        case .openPGP: [.pgpPreferences, .pgpKeys, .pgpAssociations]
         case .inputMethods: [.inputMethods, .inputRules]
         case .general: [.general, .permissions, .management, .about]
         }
@@ -115,6 +125,17 @@ struct SettingsView: View {
             ArchiveSettingsTabView(section: .contextMenu)
         case .archiveAssociations:
             ArchiveSettingsTabView(section: .associations)
+        case .pgpPreferences:
+            PGPSettingsView()
+        case .pgpKeys:
+            PGPKeyManagementView()
+        case .pgpAssociations:
+            FileAssociationSettingsView(
+                title: "PGP Formats",
+                footer: "Double-click an associated file in Finder to decrypt it with OneClick.",
+                formats: FileAssociationFormat.pgp,
+                initiallySelected: Set(FileAssociationFormat.pgp.map(\.id))
+            )
         case .newFile:
             NewFileSettingsTabView()
         case .cdirs:
@@ -132,15 +153,22 @@ struct SettingsView: View {
                 pageHeader
                 Divider()
                 SettingsPageStack(selection: selectedTab) { tab in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 24) {
-                            page(for: tab)
-                        }
-                        .frame(maxWidth: 780, alignment: .leading)
+                    if tab == .pgpKeys {
+                        page(for: tab)
                         .padding(.horizontal, 28)
                         .padding(.top, 22)
                         .padding(.bottom, 28)
-                        .frame(maxWidth: .infinity)
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 24) {
+                                page(for: tab)
+                            }
+                            .frame(maxWidth: 780, alignment: .leading)
+                            .padding(.horizontal, 28)
+                            .padding(.top, 22)
+                            .padding(.bottom, 28)
+                            .frame(maxWidth: .infinity)
+                        }
                     }
                 }
                 .background(.primary.opacity(0.025))

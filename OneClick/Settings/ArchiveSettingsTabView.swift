@@ -35,7 +35,12 @@ struct ArchiveSettingsTabView: View {
             }
             ActionSettingsList(archives: true) { EmptyView() }
         case .associations:
-            ArchiveAssociationView()
+            FileAssociationSettingsView(
+                title: "Archive Formats",
+                footer: "Choose formats to open with OneClick by default. Double-clicking an associated archive opens the file browser and preview window.",
+                formats: FileAssociationFormat.archives,
+                initiallySelected: ["ZIP", "7Z", "RAR"]
+            )
         }
     }
 

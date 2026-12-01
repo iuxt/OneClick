@@ -210,6 +210,7 @@ struct RCAction: @MainActor RCBase {
 
 extension RCAction {
 
+    nonisolated static let pgpEncryptID = "pgp-encrypt"
     nonisolated static let archiveExtractionIDs: Set<String> = ["extract", "auto-extract", "extract-and-delete"]
     nonisolated static let archiveIDs: Set<String> = archiveExtractionIDs.union([
         "compress", "compress-zip", "compress-7z", "compress-targz",
@@ -242,6 +243,7 @@ extension RCAction {
     static let compressSevenZipSeparatelyAndDelete = RCAction(id: "compress-7z-separately-and-delete", name: "Compress to Separate 7Zs and Delete Originals", idx: 16, icon: "archivebox")
     static let extractAndDelete = RCAction(id: "extract-and-delete", name: "Extract and Delete Archive", idx: 17, icon: "shippingbox")
     static let autoExtract = RCAction(id: "auto-extract", name: "Auto Extract", idx: 18, icon: "shippingbox")
+    static let pgpEncrypt = RCAction(id: pgpEncryptID, name: "Sign/Encrypt with PGP…", idx: 19, icon: "lock.doc")
 
     static let all: [RCAction] = [
         .copyPath, .deleteDirect, .airdrop, .hideFileDir, .unhideFileDir, .checksum,
@@ -249,7 +251,7 @@ extension RCAction {
         .compressZipSeparately, .compressSevenZipSeparately,
         .compressZipAndDelete, .compressSevenZipAndDelete,
         .compressZipSeparatelyAndDelete, .compressSevenZipSeparatelyAndDelete,
-        .extractAndDelete, .autoExtract,
+        .extractAndDelete, .autoExtract, .pgpEncrypt,
     ]
 }
 
@@ -442,6 +444,7 @@ extension RCAction {
         case "unhide": return AppLocalization.localized("Unhide")
         case "airdrop": return AppLocalization.localized("AirDrop")
         case "checksum": return AppLocalization.localized("File Checksums")
+        case Self.pgpEncryptID: return AppLocalization.localized("Sign/Encrypt with PGP…")
         case "compress-zip": return AppLocalization.localized("Compress to ZIP")
         case "compress-7z": return AppLocalization.localized("Compress to 7Z")
         case "compress-zip-separately": return AppLocalization.localized("Compress to Separate ZIPs")

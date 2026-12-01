@@ -37,6 +37,26 @@ struct ConfigServiceSaveTests {
         )
     }
 
+    @Test func reorderingAndResettingGeneralActionsPreservesThePGPSetting() throws {
+        let (service, _) = try makeService()
+        var snapshot = payload
+        snapshot.actions = [.copyPath, .pgpEncrypt, .deleteDirect, .checksum]
+        for index in snapshot.actions.indices { snapshot.actions[index].idx = index }
+        try service.save(snapshot)
+        let state = AppState(configService: service)
+        let pgpID = RCAction.pgpEncryptID
+
+        #expect(state.actionItems(archives: false).map(\.id) == ["copy-path", "delete-direct", "checksum"])
+        state.setActionItemEnabled(rid: pgpID, enabled: false)
+        state.moveActions(from: IndexSet(integer: 2), to: 0, archives: false)
+        #expect(Array(state.actions.prefix(4)).map(\.id) == ["checksum", pgpID, "copy-path", "delete-direct"])
+
+        state.resetActionItems(archives: false)
+        state.refresh()
+        #expect(state.actions.filter { $0.id == pgpID }.count == 1)
+        #expect(state.getActionItem(rid: pgpID)?.enabled == false)
+    }
+
     @Test func aSingleChangePreservesUnchangedRecordsAndNoOpSave() throws {
         let (service, context) = try makeService()
         var snapshot = payload
@@ -143,12 +163,12 @@ struct ConfigServiceSaveTests {
             "compress-zip-separately", "compress-7z-separately",
             "compress-zip-and-delete", "compress-7z-and-delete",
             "compress-zip-separately-and-delete", "compress-7z-separately-and-delete",
-            "extract-and-delete", "auto-extract",
+            "extract-and-delete", "auto-extract", RCAction.pgpEncryptID,
         ])
         #expect(first.actions.dropFirst().allSatisfy { $0.enabled })
-        #expect(first.actions.map(\.idx) == Array(0..<15))
+        #expect(first.actions.map(\.idx) == Array(first.actions.indices))
         _ = service.load()
-        #expect(try context.fetch(FetchDescriptor<ActionEntity>()).count == 15)
+        #expect(try context.fetch(FetchDescriptor<ActionEntity>()).count == first.actions.count)
 
         var disabled = first
         for index in disabled.actions.indices.dropFirst() {

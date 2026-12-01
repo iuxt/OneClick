@@ -35,6 +35,7 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 | **macOS** | 15.6 (Sequoia) or later |
 | **Xcode** | 26 or later |
 | **Swift** | 6.2 or later |
+| **Go** | 1.26 or later, to build the bundled OpenPGP engine |
 
 ### Building the Project
 

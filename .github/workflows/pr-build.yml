@@ -23,6 +23,12 @@ jobs:
           python3 scripts/version.py check
           python3 scripts/test-version.py
 
+      - name: Set Up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: Vendor/OpenPGP/go.sum
+
       - name: Select Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
@@ -36,6 +42,10 @@ jobs:
 
       - name: Verify Localizations
         run: python3 scripts/check-localization.py
+
+      - name: Test OpenPGP Engine
+        working-directory: Vendor/OpenPGP
+        run: go test ./...
 
       - name: Build OneClick
         run: |

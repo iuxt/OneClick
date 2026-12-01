@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BUILD_DIR = ROOT / ".build/release"
 APP = "OneClick"
 EXTENSION = "FinderSyncExt"
+DERIVED_DATA = Path("DerivedData")
+BUILT_APP = DERIVED_DATA / "Build/Products/Release" / f"{APP}.app"
+LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Support/lsregister"
 
 
 def script(name, *args):
@@ -60,7 +63,7 @@ def run_logged(log_path, *args):
 
 
 def build_app(build_dir, version):
-    derived_data = build_dir / "DerivedData"
+    derived_data = build_dir / DERIVED_DATA
     run_logged(
         build_dir / "build.log", "xcodebuild", "build", "-project", "OneClick.xcodeproj", "-scheme", APP,
         "-configuration", "Release", "-derivedDataPath", derived_data,
@@ -68,7 +71,7 @@ def build_app(build_dir, version):
         "CODE_SIGNING_ALLOWED=NO", "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) RC_LOCAL_BUILD",
         f"CURRENT_PROJECT_VERSION={datetime.now(timezone.utc):%Y%m%d%H%M}", f"MARKETING_VERSION={version}",
     )
-    app = derived_data / f"Build/Products/Release/{APP}.app"
+    app = build_dir / BUILT_APP
     extension = app / f"Contents/PlugIns/{EXTENSION}.appex"
     for bundle, executable in ((app, APP), (extension, EXTENSION)):
         run("lipo", "-verify_arch", "arm64", bundle / "Contents/MacOS" / executable)
@@ -81,7 +84,7 @@ def build_app(build_dir, version):
     run(*script("local-entitlements.py", ROOT, signing_dir))
     for bundle in (app, extension):
         (bundle / "Contents/embedded.provisionprofile").unlink(missing_ok=True)
-    for helper in ("7zz", "pigz"):
+    for helper in ("7zz", "pigz", "oneclick-pgp"):
         run("codesign", "--force", "--options", "runtime", "--timestamp=none", "--sign", "-",
             "--entitlements", "Vendor/7zip/7zz.entitlements", app / "Contents/Helpers" / helper)
     for bundle, name in ((extension, EXTENSION), (app, APP)):
@@ -90,6 +93,21 @@ def build_app(build_dir, version):
     run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
     run(*script("verify-runtime-entitlements.py", app))
     return app
+
+
+def unregister_build_app(app):
+    # Xcode registers its build product even when it is only used for packaging.
+    extension = app / f"Contents/PlugIns/{EXTENSION}.appex"
+    for bundle, tool, option in (
+        (extension, "/usr/bin/pluginkit", "-r"),
+        (app, LSREGISTER, "-u"),
+    ):
+        if not bundle.is_dir():
+            continue
+        try:
+            run(tool, option, bundle)
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"Warning: Could not unregister {bundle}: {error}", file=sys.stderr)
 
 
 def package_app(build_dir, app, version):
@@ -124,7 +142,10 @@ def main():
         version = current_version()
         build_dir = args.build_dir.resolve()
         build_dir.mkdir(parents=True, exist_ok=True)
-        package_app(build_dir, build_app(build_dir, version), version)
+        try:
+            package_app(build_dir, build_app(build_dir, version), version)
+        finally:
+            unregister_build_app(build_dir / BUILT_APP)
     except subprocess.CalledProcessError as error:
         parser.exit(error.returncode, f"Build error: {error.cmd[0]} exited with status {error.returncode}.\n")
     except (OSError, ValueError, plistlib.InvalidFileException) as error:

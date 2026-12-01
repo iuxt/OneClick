@@ -11,6 +11,7 @@ for name, executable, sandboxed in [
     ("FinderSyncExt", app / "Contents/PlugIns/FinderSyncExt.appex", True),
     ("7zz", app / "Contents/Helpers/7zz", False),
     ("pigz", app / "Contents/Helpers/pigz", False),
+    ("oneclick-pgp", app / "Contents/Helpers/oneclick-pgp", False),
 ]:
     result = subprocess.run(["codesign", "--display", "--entitlements", "-", "--xml", str(executable)],
                             check=True, capture_output=True)

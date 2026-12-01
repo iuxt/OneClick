@@ -106,7 +106,7 @@ if [[ "$BUILD_MODE" == local ]]; then
     log '本地签名（无需开发者账号，保留沙盒）'
     python3 "$ROOT_DIR/scripts/local-entitlements.py" "$ROOT_DIR" "$BUILD_DIR/Signing"
     rm -f "$APP_PATH/Contents/embedded.provisionprofile" "$EXTENSION_PATH/Contents/embedded.provisionprofile"
-    for helper in 7zz pigz; do
+    for helper in 7zz pigz oneclick-pgp; do
         codesign --force --options runtime --timestamp=none --sign - \
             --entitlements "$ROOT_DIR/Vendor/7zip/7zz.entitlements" "$APP_PATH/Contents/Helpers/$helper"
     done
@@ -227,13 +227,31 @@ if [[ -e "$PREVIOUS_APP" || -L "$PREVIOUS_APP" ]]; then
 fi
 as_installer mv "$STAGING_DIR/OneClick.app" "$TARGET_APP"
 
-# Refresh archive document declarations after replacing the app at the same path.
-/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Support/lsregister -f "$TARGET_APP"
+# 更新已安装版本的文件关联登记。Xcode 会另行登记构建产物，造成扩展列表重复。
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Support/lsregister
+"$LSREGISTER" -f "$TARGET_APP"
+if [[ ! "$APP_PATH" -ef "$TARGET_APP" ]]; then
+    if ! "$LSREGISTER" -u "$APP_PATH"; then
+        printf '提示：撤销 OneClick 构建产物的系统登记失败。\n' >&2
+    fi
+fi
 
 # 注册新路径，保留用户在系统设置中选择的扩展开关状态。
-if ! pluginkit -a "$TARGET_APP/Contents/PlugIns/FinderSyncExt.appex"; then
+TARGET_EXTENSION="$TARGET_APP/Contents/PlugIns/FinderSyncExt.appex"
+if ! pluginkit -a "$TARGET_EXTENSION"; then
     printf '提示：Finder 扩展注册失败，可在系统设置中检查扩展状态。\n' >&2
 fi
 log '启动 OneClick'
 open "$TARGET_APP"
+
+if extension_match="$(pluginkit -m -v -i cn.wflixu.RClick.FinderSyncExt)"; then
+    IFS=$'\t' read -r election uuid timestamp registered_path <<< "$extension_match"
+    if [[ ! "$registered_path" -ef "$TARGET_EXTENSION" ]]; then
+        printf '提示：系统未匹配到本次安装的 Finder 扩展。请按 docs/oneclick-extension-records.md 检查登记路径。\n' >&2
+    elif [[ "$election" != +* ]]; then
+        printf '提示：Finder 扩展尚未启用。请在系统设置 → 通用 → 登录项与扩展中开启 OneClick，右键菜单才会显示。\n' >&2
+    fi
+else
+    printf '提示：无法查询 Finder 扩展状态，可在系统设置中检查。\n' >&2
+fi
 log '完成'
