@@ -77,7 +77,9 @@ func perform(req request, out *response) error {
 			return err
 		}
 		return updateKeys(req.Home, keys...)
-	case "list", "export", "protect", "decrypt":
+	case "delete":
+		return deleteKey(req.Home, req.Fingerprint)
+	case "list", "export", "protect", "inspect", "decrypt":
 		keys, err := loadKeys(req.Home)
 		if err != nil {
 			return err
@@ -89,6 +91,9 @@ func perform(req request, out *response) error {
 			return exportKey(req, findKey(keys, req.Fingerprint))
 		case "protect":
 			return protect(req, keys)
+		case "inspect":
+			out.Report, err = inspectFile(req, keys)
+			return err
 		case "decrypt":
 			out.Report, err = decrypt(req, keys)
 			return err

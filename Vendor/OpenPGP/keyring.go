@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -245,6 +246,31 @@ func loadKeys(home string) (openpgp.EntityList, error) {
 }
 
 func updateKeys(home string, added ...*openpgp.Entity) error {
+	return editKeyring(home, func(keys openpgp.EntityList) (openpgp.EntityList, error) {
+		for _, key := range added {
+			if existing := findKey(keys, fingerprint(key.PrimaryKey)); existing != nil {
+				mergeKey(existing, key)
+			} else {
+				keys = append(keys, key)
+			}
+		}
+		return keys, nil
+	})
+}
+
+func deleteKey(home, id string) error {
+	return editKeyring(home, func(keys openpgp.EntityList) (openpgp.EntityList, error) {
+		remaining := slices.DeleteFunc(keys, func(key *openpgp.Entity) bool {
+			return strings.EqualFold(fingerprint(key.PrimaryKey), id)
+		})
+		if len(remaining) == len(keys) {
+			return nil, errKeyNotFound
+		}
+		return remaining, nil
+	})
+}
+
+func editKeyring(home string, edit func(openpgp.EntityList) (openpgp.EntityList, error)) error {
 	if err := os.MkdirAll(home, 0700); err != nil {
 		return err
 	}
@@ -260,12 +286,13 @@ func updateKeys(home string, added ...*openpgp.Entity) error {
 	if err != nil {
 		return err
 	}
-	for _, key := range added {
-		if existing := findKey(keys, fingerprint(key.PrimaryKey)); existing != nil {
-			mergeKey(existing, key)
-		} else {
-			keys = append(keys, key)
-		}
+	keys, err = edit(keys)
+	if err != nil {
+		return err
+	}
+	keyring := filepath.Join(home, keyringName)
+	if len(keys) == 0 {
+		return os.Remove(keyring)
 	}
 	staged, err := os.CreateTemp(home, ".keyring-*")
 	if err != nil {
@@ -284,7 +311,7 @@ func updateKeys(home string, added ...*openpgp.Entity) error {
 	if err := staged.Close(); err != nil {
 		return err
 	}
-	return os.Rename(staged.Name(), filepath.Join(home, keyringName))
+	return os.Rename(staged.Name(), keyring)
 }
 
 func exportKey(req request, key *openpgp.Entity) error {

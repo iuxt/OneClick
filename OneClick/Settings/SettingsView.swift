@@ -132,7 +132,7 @@ struct SettingsView: View {
         case .pgpAssociations:
             FileAssociationSettingsView(
                 title: "PGP Formats",
-                footer: "Double-click an associated file in Finder to decrypt it with OneClick.",
+                footer: "Double-click an associated file in Finder to open the decryption window.",
                 formats: FileAssociationFormat.pgp,
                 initiallySelected: Set(FileAssociationFormat.pgp.map(\.id))
             )

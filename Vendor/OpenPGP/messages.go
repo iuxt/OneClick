@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bufio"
+	"bytes"
 	"crypto"
 	"errors"
 	"fmt"
@@ -199,34 +200,77 @@ func messageReader(input io.Reader) (io.Reader, error) {
 	return block.Body, nil
 }
 
-// ReadMessage gives no metadata on a failed unlock. Inspect the outer packets
-// on failure so the app can still display the recipients and prompt for a password.
-func inspectMessage(input *os.File, report *decryptionReport) {
-	if _, err := input.Seek(0, io.SeekStart); err != nil {
-		return
-	}
+// Stop at the encryption packet header. Recipient and password metadata can
+// be inspected without unlocking a key or reading the encrypted body.
+func inspectMessage(input io.Reader, report *decryptionReport) ([]*packet.EncryptedKey, error) {
 	source, err := messageReader(input)
 	if err != nil {
-		return
+		return nil, err
 	}
-	packets := packet.NewReader(source)
+	packets := packet.NewCheckReader(source)
+	var envelopes []*packet.EncryptedKey
 	for {
 		p, err := packets.Next()
 		if err != nil {
-			return
+			return nil, err
 		}
 		switch p := p.(type) {
+		case *packet.Marker, packet.Padding:
+			continue
 		case *packet.EncryptedKey:
 			report.RecipientIDs = append(report.RecipientIDs, keyID(p.KeyId))
+			envelopes = append(envelopes, p)
 		case *packet.SymmetricKeyEncrypted:
 			report.Symmetric = true
-		case *packet.SymmetricallyEncrypted, *packet.AEADEncrypted:
+		case *packet.SymmetricallyEncrypted:
 			report.HasEncryptedData = true
-			return
+			if !p.IntegrityProtected {
+				return nil, fmt.Errorf("message is not integrity protected")
+			}
+			return envelopes, nil
+		case *packet.AEADEncrypted:
+			report.HasEncryptedData = true
+			return envelopes, nil
 		default:
-			return
+			return nil, fmt.Errorf("expected encrypted OpenPGP data")
 		}
 	}
+}
+
+func inspectFile(req request, keys openpgp.EntityList) (*decryptionReport, error) {
+	input, err := openRegular(req.Input)
+	if err != nil {
+		return nil, err
+	}
+	defer input.Close()
+	report := &decryptionReport{RecipientIDs: []string{}, Signatures: []signatureInfo{}}
+	envelopes, err := inspectMessage(input, report)
+	if err != nil {
+		report.InvalidData = true
+		report.Diagnostics = err.Error()
+		return report, nil
+	}
+
+	report.NeedsPassphrase = report.Symmetric
+	for _, envelope := range envelopes {
+		for _, entity := range keys.EntitiesById(envelope.KeyId) {
+			// Match the decryptor's key selection, including expired keys for old messages.
+			for _, key := range entity.DecryptionKeys(envelope.KeyId, time.Time{}, nil) {
+				if !hasSecret(key.PrivateKey) || key.PublicKey.PubKeyAlgo != envelope.Algo ||
+					(envelope.KeyId != 0 && key.PublicKey.KeyId != envelope.KeyId) ||
+					(len(envelope.KeyFingerprint) != 0 && !bytes.Equal(key.PublicKey.Fingerprint, envelope.KeyFingerprint)) {
+					continue
+				}
+				if !key.PrivateKey.Encrypted {
+					report.NeedsPassphrase = false
+					return report, nil
+				}
+				report.NeedsPassphrase = true
+			}
+		}
+	}
+	report.MissingSecretKey = !report.NeedsPassphrase
+	return report, nil
 }
 
 func decrypt(req request, keys openpgp.EntityList) (*decryptionReport, error) {
@@ -266,7 +310,10 @@ func decrypt(req request, keys openpgp.EntityList) (*decryptionReport, error) {
 		return nil, nil
 	}, config)
 	if err != nil {
-		inspectMessage(input, report)
+		// ReadMessage gives no metadata on a failed unlock.
+		if _, seekErr := input.Seek(0, io.SeekStart); seekErr == nil {
+			_, _ = inspectMessage(input, report)
+		}
 		report.Diagnostics = err.Error()
 		switch {
 		case errors.Is(err, errPassphrase):

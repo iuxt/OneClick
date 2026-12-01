@@ -35,6 +35,36 @@ struct PGPServiceTests {
         #expect(!PGPEncryptedFile.matches(URL(fileURLWithPath: "/tmp/pgp-test/public-key.asc")))
     }
 
+    @Test func deletesPrivateAndPublicKeysByFingerprint() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("pgp-delete-\(UUID())")
+        try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: root) }
+
+        let home = root.appendingPathComponent("keyring")
+        let otherHome = root.appendingPathComponent("other-keyring")
+        let identity = PGPKeyIdentity(name: "OneClick Test", email: "pgp@example.test")
+        let password = "temporary integration passphrase"
+        let privateID = try await PGPService.generateKey(identity: identity, passphrase: password, expires: .never, home: home)
+        let publicID = try await PGPService.generateKey(identity: identity, passphrase: password, expires: .never, home: otherHome)
+        let exported = root.appendingPathComponent("public.asc")
+        try await PGPService.exportPublicKey(publicID, to: exported, home: otherHome)
+        try await PGPService.importKeys(from: exported, home: home)
+
+        try await PGPService.deleteKey(privateID.lowercased(), home: home)
+        await #expect(throws: PGPError.self) { try await PGPService.deleteKey(privateID, home: home) }
+        let remaining = try await PGPService.keys(home: home)
+        #expect(remaining.map(\.fingerprint) == [publicID])
+        #expect(remaining.first?.hasSecret == false)
+        #expect(try await PGPService.recipients(home: home).map(\.fingerprint) == [publicID])
+
+        try await PGPService.deleteKey(publicID, home: home)
+        #expect(try await PGPService.keys(home: home).isEmpty)
+        #expect(!fm.fileExists(atPath: home.appendingPathComponent("keyring.pgp").path))
+        try await PGPService.importKeys(from: exported, home: home)
+        #expect(try await PGPService.keys(home: home).map(\.fingerprint) == [publicID])
+    }
+
     @Test func generateExportImportEncryptAndDecryptUsingIsolatedKeyrings() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("pgp-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -86,6 +116,23 @@ struct PGPServiceTests {
 
         let binaryJob = try #require(PGPEncryptionJob.make(files: [source], separately: true, format: .gpg).first)
         let encrypted = try await PGPService.encrypt(binaryJob, recipients: [id], home: recipientHome)
+        let contentsBeforeInspection = Set(try FileManager.default.contentsOfDirectory(atPath: root.path))
+        let lockedPreview = try await PGPService.inspectEncryptedFile(encrypted, home: personalHome)
+        #expect(lockedPreview.report.canAttemptDecryption)
+        #expect(lockedPreview.report.needsPassphrase)
+        #expect(lockedPreview.output == nil)
+        #expect(!lockedPreview.report.hasPlaintext)
+        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: root.path)) == contentsBeforeInspection)
+
+        let missingKeyPreview = try await PGPService.inspectEncryptedFile(encrypted, home: publicOnlyHome)
+        #expect(!missingKeyPreview.report.canAttemptDecryption)
+        #expect(missingKeyPreview.report.missingSecretKey)
+        #expect(missingKeyPreview.recipientNames.values.contains("OneClick Test <pgp@example.test>"))
+
+        let unreadablePreview = try await PGPService.inspectEncryptedFile(source, home: personalHome)
+        #expect(!unreadablePreview.report.canAttemptDecryption)
+        #expect(unreadablePreview.report.invalidData)
+
         let missingKey = try await PGPService.decrypt(encrypted, home: publicOnlyHome)
         #expect(missingKey.output == nil)
         #expect(missingKey.report.missingSecretKey)
@@ -133,6 +180,10 @@ struct PGPServiceTests {
 
         let filePassword = "文件 password " + String(repeating: "x", count: 120)
         let symmetricFile = try await PGPService.protect(binaryJob, options: PGPProtectionOptions(password: filePassword), home: passwordHome)
+        let symmetricPreview = try await PGPService.inspectEncryptedFile(symmetricFile, home: passwordHome)
+        #expect(symmetricPreview.report.canAttemptDecryption)
+        #expect(symmetricPreview.report.symmetric)
+        #expect(symmetricPreview.report.needsPassphrase)
         let wrongPassword = try await PGPService.decrypt(symmetricFile, passphrase: "wrong password", home: personalHome)
         #expect(wrongPassword.output == nil)
         #expect(wrongPassword.report.symmetric)

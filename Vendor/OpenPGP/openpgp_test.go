@@ -12,6 +12,46 @@ import (
 	openpgp "github.com/ProtonMail/go-crypto/openpgp/v2"
 )
 
+func TestInspectEncryptedFileWithHiddenRecipient(t *testing.T) {
+	key, err := openpgp.NewEntity("Test Key", "", "test@example.test", &packet.Config{Algorithm: packet.PubKeyAlgoEdDSA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := openpgp.EntityList{key}
+	var ciphertext bytes.Buffer
+	if err := packet.SerializeMarker(&ciphertext); err != nil {
+		t.Fatal(err)
+	}
+	writer, err := openpgp.EncryptWithParams(&ciphertext, nil, keys, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Write([]byte("hidden recipient message")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	req := request{Input: filepath.Join(root, "message.pgp"), Output: filepath.Join(root, "plaintext")}
+	if err := os.WriteFile(req.Input, ciphertext.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	report, err := inspectFile(req, keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !report.HasEncryptedData || report.InvalidData || report.MissingSecretKey || report.NeedsPassphrase || report.HasPlaintext {
+		t.Fatalf("unexpected inspection report: %+v", report)
+	}
+	if len(report.RecipientIDs) != 1 || report.RecipientIDs[0] != keyID(0) {
+		t.Fatalf("unexpected recipients: %v", report.RecipientIDs)
+	}
+	if _, err := os.Stat(req.Output); !os.IsNotExist(err) {
+		t.Fatalf("inspection should leave no output, got stat error %v", err)
+	}
+}
+
 func TestDecryptLegacySHA1Signature(t *testing.T) {
 	key, err := openpgp.NewEntity("Test Key", "", "test@example.test", &packet.Config{Algorithm: packet.PubKeyAlgoEdDSA})
 	if err != nil {

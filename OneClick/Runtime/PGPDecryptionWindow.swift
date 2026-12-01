@@ -32,14 +32,40 @@ final class PGPDecryptionWindowPresenter: NSObject, NSWindowDelegate {
 }
 
 private struct PGPDecryptionView: View {
+    private enum FileState {
+        case details(PGPDecryptionResult, canDecrypt: Bool)
+        case error(String)
+    }
+
     let files: [URL]
     let close: () -> Void
-    @State private var results: [URL: PGPDecryptionResult] = [:]
-    @State private var errors: [URL: String] = [:]
+    @State private var states: [URL: FileState] = [:]
+    @State private var passphrases: [URL: String] = [:]
     @State private var workingOn: URL?
-    @State private var task: Task<Void, Never>?
+    @State private var decryptionTask: Task<Void, Never>?
 
-    private var outputs: [URL] { files.compactMap { results[$0]?.output } }
+    private var isInspecting: Bool { states.count < files.count }
+    private var outputs: [URL] {
+        files.compactMap { file in
+            guard case .details(let result, _) = states[file] else { return nil }
+            return result.output
+        }
+    }
+
+    private var decryptableFiles: [(file: URL, needsPassphrase: Bool)] {
+        files.compactMap { file in
+            guard case .details(let result, canDecrypt: true) = states[file] else { return nil }
+            return (file, result.report.needsPassphrase)
+        }
+    }
+
+    private var decryptionInputs: [(file: URL, passphrase: String?)] {
+        decryptableFiles.compactMap { file, needsPassphrase in
+            if !needsPassphrase { return (file, nil) }
+            guard let passphrase = passphrases[file], PGPService.acceptsDecryptionPassphrase(passphrase) else { return nil }
+            return (file, passphrase)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -57,16 +83,21 @@ private struct PGPDecryptionView: View {
             }
             HStack {
                 Spacer()
-                if !outputs.isEmpty {
+                Button(AppLocalization.localized("Close"), action: close)
+                    .keyboardShortcut(.cancelAction)
+                if !decryptableFiles.isEmpty {
+                    Button(AppLocalization.localized("Decrypt"), action: decrypt)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(isInspecting || decryptionTask != nil || decryptionInputs.isEmpty)
+                } else if !outputs.isEmpty {
                     Button(AppLocalization.localized("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(outputs) }
                 }
-                Button(AppLocalization.localized(task == nil ? "Done" : "Cancel"), action: close)
-                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(18)
-        .onAppear { start(files) }
-        .onDisappear { task?.cancel() }
+        .task { await inspectFiles() }
+        .onDisappear { decryptionTask?.cancel() }
     }
 
     private func fileResult(_ file: URL) -> some View {
@@ -79,45 +110,71 @@ private struct PGPDecryptionView: View {
                     ProgressView().controlSize(.small)
                     Text(appLocalized: "Decrypting…")
                 }
-            } else if let result = results[file] {
-                PGPDecryptionFileDetails(result: result, busy: task != nil) { password in
-                    start([file], passphrase: password)
+            } else {
+                switch states[file] {
+                case .details(let result, let canDecrypt):
+                    PGPDecryptionFileDetails(result: result, canDecrypt: canDecrypt)
+                    if canDecrypt, result.report.needsPassphrase {
+                        SecureField(AppLocalization.localized("Passphrase"), text: Binding(
+                            get: { passphrases[file, default: ""] },
+                            set: { passphrases[file] = $0 }
+                        ))
+                        .disabled(decryptionTask != nil)
+                    }
+                case .error(let error):
+                    Text(appLocalized: "Could not decrypt the file.").fontWeight(.medium)
+                    Text(error).foregroundStyle(.secondary).textSelection(.enabled)
+                case nil:
+                    HStack {
+                        ProgressView().controlSize(.small)
+                        Text(appLocalized: "Checking OpenPGP file…")
+                    }
                 }
-            } else if let error = errors[file] {
-                Text(appLocalized: "Could not decrypt the file.").fontWeight(.medium)
-                Text(error).foregroundStyle(.secondary).textSelection(.enabled)
-                Button(AppLocalization.localized("Retry")) { start([file]) }.disabled(task != nil)
             }
         }
     }
 
-    private func start(_ files: [URL], passphrase: String? = nil) {
-        guard task == nil else { return }
-        task = Task {
-            for file in files {
+    private func inspectFiles() async {
+        for file in files where states[file] == nil {
+            do {
+                let result = try await PGPService.inspectEncryptedFile(file)
+                states[file] = .details(result, canDecrypt: result.report.canAttemptDecryption)
+            } catch is CancellationError {
+                return
+            } catch {
+                states[file] = .error(error.localizedDescription)
+            }
+        }
+    }
+
+    private func decrypt() {
+        let inputs = decryptionInputs
+        guard !isInspecting, decryptionTask == nil, !inputs.isEmpty else { return }
+        decryptionTask = Task {
+            defer {
+                workingOn = nil
+                decryptionTask = nil
+            }
+            for (file, passphrase) in inputs {
                 workingOn = file
+                passphrases.removeValue(forKey: file)
                 do {
                     let result = try await PGPService.decrypt(file, passphrase: passphrase)
-                    results[file] = result
-                    errors[file] = nil
+                    let canRetry = result.output == nil && result.report.canAttemptDecryption && result.report.needsPassphrase
+                    states[file] = .details(result, canDecrypt: canRetry)
                 } catch is CancellationError {
                     break
                 } catch {
-                    results[file] = nil
-                    errors[file] = error.localizedDescription
+                    states[file] = .error(error.localizedDescription)
                 }
             }
-            workingOn = nil
-            task = nil
         }
     }
 }
 
 private struct PGPDecryptionFileDetails: View {
     let result: PGPDecryptionResult
-    let busy: Bool
-    let retry: (String?) -> Void
-    @State private var passphrase = ""
+    let canDecrypt: Bool
 
     private var report: PGPDecryptionReport { result.report }
     private var failureMessage: String {
@@ -134,7 +191,9 @@ private struct PGPDecryptionFileDetails: View {
                 .help(output.path)
                 .textSelection(.enabled)
         } else {
-            Text(appLocalized: failureMessage).fontWeight(.medium)
+            if !canDecrypt || report.needsPassphrase {
+                Text(appLocalized: failureMessage).fontWeight(.medium)
+            }
             if !report.recipientIDs.isEmpty {
                 Text(appLocalized: "Recipient Keys").font(.subheadline.weight(.semibold))
                 ForEach(report.recipientIDs.sorted(), id: \.self) { id in
@@ -147,7 +206,7 @@ private struct PGPDecryptionFileDetails: View {
                     }
                 }
             }
-            if report.signatures.isEmpty, report.hasEncryptedData {
+            if !canDecrypt, report.signatures.isEmpty, report.hasEncryptedData, !report.invalidData {
                 Text(appLocalized: "Sender identity is unavailable. OpenPGP encryption alone records the recipients.")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -171,26 +230,13 @@ private struct PGPDecryptionFileDetails: View {
             }
         }
 
-        if result.output == nil {
-            if !result.diagnostics.isEmpty {
-                DisclosureGroup(AppLocalization.localized("OpenPGP Details")) {
-                    Text(result.diagnostics)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .padding(.top, 4)
-                }
-            }
-            if !report.integrityFailed && report.needsPassphrase {
-                HStack {
-                    SecureField(AppLocalization.localized("Passphrase"), text: $passphrase)
-                        .onSubmit { if !busy && PGPService.acceptsDecryptionPassphrase(passphrase) { retry(passphrase) } }
-                    Button(AppLocalization.localized("Decrypt")) { retry(passphrase) }
-                        .disabled(!PGPService.acceptsDecryptionPassphrase(passphrase))
-                }
-                .disabled(busy)
-            } else {
-                Button(AppLocalization.localized("Retry")) { retry(nil) }.disabled(busy)
+        if result.output == nil, !result.diagnostics.isEmpty {
+            DisclosureGroup(AppLocalization.localized("OpenPGP Details")) {
+                Text(result.diagnostics)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .padding(.top, 4)
             }
         }
     }

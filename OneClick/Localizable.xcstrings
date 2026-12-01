@@ -19169,6 +19169,181 @@
         }
       }
     },
+    "Delete PGP Key…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete PGP Key…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar clave PGP…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la clé PGP…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PGP 鍵を削除…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除 PGP 密钥…"
+          }
+        }
+      }
+    },
+    "Confirm PGP Key Deletion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm PGP Key Deletion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmar la eliminación de la clave PGP"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmer la suppression de la clé PGP"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PGP 鍵の削除を確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认删除 PGP 密钥"
+          }
+        }
+      }
+    },
+    "Delete the public and private key for %@ (%@)? Keep a backup of the private key to decrypt files encrypted with this key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the public and private key for %@ (%@)? Keep a backup of the private key to decrypt files encrypted with this key."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar la clave pública y la privada de %@ (%@)? Guarda una copia de seguridad de la clave privada para descifrar los archivos cifrados con esta clave."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer les clés publique et privée de %@ (%@) ? Conservez une copie de sauvegarde de la clé privée pour déchiffrer les fichiers chiffrés avec cette clé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（%@）の公開鍵と秘密鍵を削除しますか？この鍵で暗号化されたファイルを復号するために、秘密鍵のバックアップを保管してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要删除 %@（%@）的公钥和私钥吗？请保留私钥备份，以便解密用此密钥加密的文件。"
+          }
+        }
+      }
+    },
+    "Delete the public key for %@ (%@)?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the public key for %@ (%@)?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar la clave pública de %@ (%@)?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer la clé publique de %@ (%@) ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（%@）の公開鍵を削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要删除 %@（%@）的公钥吗？"
+          }
+        }
+      }
+    },
+    "PGP key deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PGP key deleted."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se eliminó la clave PGP."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé PGP a été supprimée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PGP 鍵を削除しました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PGP 密钥已删除。"
+          }
+        }
+      }
+    },
     "Export Public Key…": {
       "extractionState": "manual",
       "localizations": {
@@ -20639,37 +20814,107 @@
       }
     }
   },
-  "Double-click an associated file in Finder to decrypt it with OneClick.": {
+  "Double-click an associated file in Finder to open the decryption window.": {
     "extractionState": "manual",
     "localizations": {
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Double-click an associated file in Finder to decrypt it with OneClick."
+          "value": "Double-click an associated file in Finder to open the decryption window."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "在访达中双击已关联的文件，即可用 OneClick 解密。"
+          "value": "在访达中双击已关联的文件，即可打开解密窗口。"
         }
       },
       "ja": {
         "stringUnit": {
           "state": "translated",
-          "value": "Finder で関連付け済みのファイルをダブルクリックすると、OneClick で復号されます。"
+          "value": "Finder で関連付け済みのファイルをダブルクリックすると、復号ウインドウが開きます。"
         }
       },
       "es": {
         "stringUnit": {
           "state": "translated",
-          "value": "Haz doble clic en un archivo asociado en Finder para descifrarlo con OneClick."
+          "value": "Haz doble clic en un archivo asociado en Finder para abrir la ventana de descifrado."
         }
       },
       "fr": {
         "stringUnit": {
           "state": "translated",
-          "value": "Double-cliquez sur un fichier associé dans le Finder pour le déchiffrer avec OneClick."
+          "value": "Double-cliquez sur un fichier associé dans le Finder pour ouvrir la fenêtre de déchiffrement."
+        }
+      }
+    }
+  },
+  "Checking OpenPGP file…": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Checking OpenPGP file…"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "正在检查 OpenPGP 文件…"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "OpenPGP ファイルを確認中…"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Comprobando el archivo OpenPGP…"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Vérification du fichier OpenPGP…"
+        }
+      }
+    }
+  },
+  "Close": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Close"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "关闭"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "閉じる"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Cerrar"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Fermer"
         }
       }
     }

@@ -48,6 +48,7 @@ nonisolated struct PGPDecryptionReport: Decodable, Sendable {
     let hasPlaintext: Bool
     let diagnostics: String
 
+    var canAttemptDecryption: Bool { hasEncryptedData && !invalidData && !integrityFailed && !missingSecretKey }
     var hasMissingSigner: Bool { signatures.contains { $0.status == "unknownSigner" } }
 }
 
@@ -65,6 +66,19 @@ nonisolated extension PGPService {
     }
 
     @concurrent
+    static func inspectEncryptedFile(_ source: URL, home: URL = keyringHome) async throws -> PGPDecryptionResult {
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        try validateEncryptedFile(source)
+
+        var request = PGPEngine.Request(operation: "inspect", home: home.path)
+        request.input = source.path
+        let response = try await PGPEngine.run(request)
+        guard let report = response.report else { throw PGPError.failed("") }
+        return try await decryptionResult(report: report, output: nil, home: home)
+    }
+
+    @concurrent
     static func decrypt(_ source: URL, passphrase: String? = nil, home: URL = keyringHome) async throws -> PGPDecryptionResult {
         try Task.checkCancellation()
         if let passphrase, !acceptsDecryptionPassphrase(passphrase) {
@@ -72,10 +86,7 @@ nonisolated extension PGPService {
         }
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-        let values = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-        guard values.isRegularFile == true, values.isSymbolicLink != true else {
-            throw PGPError.failed(AppLocalization.localized("Choose a regular OpenPGP encrypted file."))
-        }
+        try validateEncryptedFile(source)
 
         let fm = FileManager.default
         let parent = source.deletingLastPathComponent()
@@ -100,7 +111,17 @@ nonisolated extension PGPService {
             try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: plaintext.path)
             output = try publish(plaintext, to: destination) { index in "\(stem) (\(index))\(suffix)" }
         }
+        return try await decryptionResult(report: report, output: output, home: home)
+    }
 
+    private static func validateEncryptedFile(_ source: URL) throws {
+        let values = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw PGPError.failed(AppLocalization.localized("Choose a regular OpenPGP encrypted file."))
+        }
+    }
+
+    private static func decryptionResult(report: PGPDecryptionReport, output: URL?, home: URL) async throws -> PGPDecryptionResult {
         var recipientNames: [String: String] = [:]
         if output == nil, !report.recipientIDs.isEmpty, let listing = try? await keys(home: home) {
             for key in listing {

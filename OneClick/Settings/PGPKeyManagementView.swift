@@ -15,6 +15,7 @@ struct PGPKeyManagementView: View {
     @State private var filter = KeyFilter.all
     @State private var selection: PGPKey.ID?
     @State private var details: PGPKey?
+    @State private var keyToDelete: PGPKey?
     @State private var importing = false
     @State private var generating = false
     @State private var busy = false
@@ -67,6 +68,18 @@ struct PGPKeyManagementView: View {
             }
         }
         .sheet(item: $details) { PGPKeyDetailsSheet(key: $0) }
+        .alert(Text(appLocalized: "Confirm PGP Key Deletion"), isPresented: Binding(
+            get: { keyToDelete != nil },
+            set: { if !$0 { keyToDelete = nil } }
+        ), presenting: keyToDelete) { key in
+            Button(AppLocalization.localized("Cancel"), role: .cancel) {}
+            Button(AppLocalization.localized("Delete"), role: .destructive) { deleteKey(key) }
+        } message: { key in
+            let message = key.hasSecret
+                ? "Delete the public and private key for %@ (%@)? Keep a backup of the private key to decrypt files encrypted with this key."
+                : "Delete the public key for %@ (%@)?"
+            Text(String(format: AppLocalization.localized(message), key.name, key.keyID))
+        }
         .alert(Text(appLocalized: "The PGP operation failed."), isPresented: Binding(
             get: { operationError != nil },
             set: { if !$0 { operationError = nil } }
@@ -182,6 +195,8 @@ struct PGPKeyManagementView: View {
         Button(AppLocalization.localized("Key Details")) { details = key }
         Button(AppLocalization.localized("Copy Fingerprint")) { copyPGPFingerprint(key.fingerprint) }
         Button(AppLocalization.localized("Export Public Key…")) { exportKey(key) }
+        Divider()
+        Button(AppLocalization.localized("Delete PGP Key…"), role: .destructive) { keyToDelete = key }
     }
 
     private func refresh(selecting fingerprint: String? = nil) {
@@ -245,6 +260,22 @@ struct PGPKeyManagementView: View {
             } catch {
                 operationError = error.localizedDescription
             }
+        }
+    }
+
+    private func deleteKey(_ key: PGPKey) {
+        guard !busy else { return }
+        busy = true
+        feedback = nil
+        Task {
+            defer { busy = false }
+            do {
+                try await PGPService.deleteKey(key.fingerprint)
+                feedback = AppLocalization.localized("PGP key deleted.")
+            } catch {
+                operationError = error.localizedDescription
+            }
+            await reloadKeys()
         }
     }
 }
