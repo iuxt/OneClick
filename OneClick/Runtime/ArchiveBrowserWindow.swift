@@ -130,6 +130,7 @@ final class ArchiveBrowserModel: ObservableObject {
         task?.cancel()
         self.password = password
         clearVerificationResult()
+        clearExtractionError()
         error = nil; needsPassword = false; loading = true
         task = Task { [weak self] in
             guard let self else { return }
@@ -241,6 +242,7 @@ final class ArchiveBrowserModel: ObservableObject {
         guard !closed, !loading, !extracting, !verifying, !dragExtracting else { return }
         extracting = true
         extractionError = nil
+        clearVerificationResult()
         extractionTask = Task {
             defer { extracting = false }
             do {
@@ -265,6 +267,7 @@ final class ArchiveBrowserModel: ObservableObject {
         guard !closed, !loading, !extracting, !verifying, !dragExtracting else { return }
         verifying = true
         clearVerificationResult()
+        clearExtractionError()
         verificationNeedsPassword = false
         let password = self.password
         verificationTask = Task { [weak self] in
@@ -293,6 +296,10 @@ final class ArchiveBrowserModel: ObservableObject {
         verificationError = nil
     }
 
+    func clearExtractionError() { extractionError = nil }
+
+    func clearPreviewError() { previewError = nil }
+
     func canDrag(_ entry: ArchiveEntry) -> Bool {
         !closed && !loading && !extracting && !verifying && !dragExtracting && entry.canExtract
     }
@@ -301,6 +308,7 @@ final class ArchiveBrowserModel: ObservableObject {
         guard canDrag(entry) else { throw ArchiveBrowserError.extractionUnavailable }
         dragExtracting = true
         extractionError = nil
+        clearVerificationResult()
         let archive = url
         let password = self.password
         let extraction = Task { try await ArchiveDragExtraction.extract(archive, entry: entry, to: destination, password: password) }
@@ -349,24 +357,30 @@ struct ArchiveBrowserView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            VStack(spacing: 12) {
-                extractionStatus
-                if model.needsPassword { passwordPrompt }
-                workspace
-            }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.primary.opacity(0.025))
+            workspace
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.primary.opacity(0.025))
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .overlay(alignment: .bottomTrailing) {
-            verificationToast
-                .padding(24)
-                .allowsHitTesting(false)
+            VStack(alignment: .trailing, spacing: 8) {
+                archiveNotice
+                if model.error == nil { previewNotice }
+                if model.needsPassword { passwordPrompt }
+            }
+            .padding(24)
         }
         .buttonStyle(.bordered)
         .task { model.load() }
+        .task(id: model.previewing) {
+            previewProgressVisible = false
+            guard model.previewing else { return }
+            do { try await Task.sleep(for: .milliseconds(150)) }
+            catch { return }
+            previewProgressVisible = true
+        }
         .onChange(of: model.selection) { model.showPreview() }
         .quickLookPreview($quickLookURL)
     }
@@ -398,111 +412,150 @@ struct ArchiveBrowserView: View {
         .padding(.vertical, 14)
     }
 
-    @ViewBuilder private var verificationToast: some View {
-        if model.verifying || model.verificationPassed || model.verificationError != nil {
-            let shape = RoundedRectangle(cornerRadius: 12)
-            Group {
-                if model.verifying {
-                    ProgressView(AppLocalization.localized("Verifying archive…")).controlSize(.small)
-                } else {
-                    let error = model.verificationError
-                    let message = error == nil
-                        ? AppLocalization.localized("Archive verification passed. No errors found.")
-                        : AppLocalization.localized("Archive verification failed.")
-                    VStack(alignment: .leading, spacing: 4) {
-                        Label(message, systemImage: error == nil ? "checkmark.shield" : "exclamationmark.triangle")
-                            .foregroundStyle(error == nil ? Color.green : Color.red)
-                        if let error {
-                            Text(error)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(4)
-                        }
-                    }
-                    .task {
-                        AccessibilityNotification.Announcement(message).post()
-                        do {
-                            try await Task.sleep(for: .seconds(error == nil ? 3 : 7))
-                            try Task.checkCancellation()
-                            model.clearVerificationResult()
-                        } catch { /* Starting another verification or closing the window cancels dismissal. */ }
-                    }
-                }
-            }
-            .font(.callout)
-            .frame(maxWidth: 370, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(.regularMaterial, in: shape)
-            .overlay { shape.strokeBorder(.secondary.opacity(0.18)) }
-            .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+    @ViewBuilder private var archiveNotice: some View {
+        if let progressMessage {
+            progressNotice(progressMessage)
+        } else {
+            archiveResultNotice
         }
     }
 
-    @ViewBuilder private var extractionStatus: some View {
-        if model.extracting || model.dragExtracting || model.extractionError != nil {
-            OneClickPanel {
-                Group {
-                    if model.extracting || model.dragExtracting {
-                        ProgressView(AppLocalization.localized("Extracting…")).controlSize(.small)
-                    } else if let error = model.extractionError {
-                        Label(error, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.red)
+    private var progressMessage: String? {
+        if model.loading { return AppLocalization.localized("Reading archive…") }
+        if model.extracting || model.dragExtracting { return AppLocalization.localized("Extracting…") }
+        if model.verifying { return AppLocalization.localized("Verifying archive…") }
+        return nil
+    }
+
+    @ViewBuilder private var archiveResultNotice: some View {
+        if let error = model.extractionError {
+            resultNotice(error, dismiss: { model.clearExtractionError() })
+        } else if let error = model.verificationError {
+            resultNotice(AppLocalization.localized("Archive verification failed."), detail: error,
+                         dismiss: { model.clearVerificationResult() })
+        } else if model.verificationPassed {
+            let message = AppLocalization.localized("Archive verification passed. No errors found.")
+            resultNotice(message, symbol: "checkmark.circle.fill", tint: .green, dismiss: { model.clearVerificationResult() })
+                .task {
+                    do { try await Task.sleep(for: .seconds(3)) }
+                    catch { return }
+                    guard !Task.isCancelled else { return }
+                    model.clearVerificationResult()
+                }
+        } else if let error = model.error {
+            let retry: (() -> Void)? = model.needsPassword ? nil : { model.reload() }
+            resultNotice(AppLocalization.localized("Unable to Open Archive"), detail: error, retry: retry)
+        }
+    }
+
+    @ViewBuilder private var previewNotice: some View {
+        if let error = model.previewError {
+            resultNotice(AppLocalization.localized("Preview Unavailable"), detail: error, dismiss: { model.clearPreviewError() })
+        } else if !busy && model.previewing && previewProgressVisible {
+            progressNotice(AppLocalization.localized("Preparing preview…"))
+        }
+    }
+
+    private func progressNotice(_ message: String) -> some View {
+        noticeCard {
+            HStack(spacing: 9) {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+                Text(message).fontWeight(.medium)
+            }
+            .fixedSize()
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func resultNotice(_ message: String, detail: String? = nil,
+                              symbol: String = "exclamationmark.circle.fill", tint: Color = .red,
+                              dismiss: (() -> Void)? = nil, retry: (() -> Void)? = nil) -> some View {
+        noticeCard {
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: symbol)
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(message)
+                        .fontWeight(.medium)
+                        .lineLimit(4)
+                        .help(message)
+                        .textSelection(.enabled)
+                    if let detail {
+                        Text(detail)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(4)
+                            .help(detail)
                             .textSelection(.enabled)
                     }
+                    if let retry {
+                        Button(AppLocalization.localized("Retry"), action: retry)
+                            .controlSize(.small)
+                            .padding(.top, 4)
+                    }
                 }
-                .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .fixedSize(horizontal: false, vertical: true)
+                if let dismiss {
+                    Button(AppLocalization.localized("Close"), systemImage: "xmark", action: dismiss)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 2)
+                }
             }
+            .frame(maxWidth: 320, alignment: .leading)
         }
+        .task(id: detail ?? message) {
+            let announcement = detail.map { "\(message) \($0)" } ?? message
+            AccessibilityNotification.Announcement(announcement).post()
+        }
+    }
+
+    private func noticeCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let content = content()
+        return OneClickPanel {
+            content
+                .font(.callout)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+        }
+        .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
     }
 
     private var passwordPrompt: some View {
-        OneClickPanel {
-            HStack(spacing: 12) {
+        noticeCard {
+            VStack(alignment: .leading, spacing: 8) {
                 Label(AppLocalization.localized("Archive Password"), systemImage: "lock")
-                    .font(.headline)
-                Spacer()
-                SecureField(AppLocalization.localized("Password"), text: $password)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 300)
-                    .focused($passwordFocused)
-                    .onSubmit(unlock)
-                Button(AppLocalization.localized("Unlock"), action: unlock)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(password.isEmpty)
+                    .fontWeight(.medium)
+                HStack(spacing: 8) {
+                    SecureField(AppLocalization.localized("Password"), text: $password)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($passwordFocused)
+                        .onSubmit(unlock)
+                    Button(AppLocalization.localized("Unlock"), action: unlock)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(password.isEmpty)
+                }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .frame(width: 320)
+            .disabled(busy)
         }
         .onAppear { passwordFocused = true }
     }
 
     @ViewBuilder private var workspace: some View {
-        if model.loading {
-            OneClickPanel {
-                ProgressView(AppLocalization.localized("Reading archive…"))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        } else if let error = model.error {
-            OneClickPanel {
-                ContentUnavailableView {
-                    Label(AppLocalization.localized("Unable to Open Archive"), systemImage: model.needsPassword ? "lock" : "exclamationmark.triangle")
-                } description: {
-                    Text(error)
-                } actions: {
-                    if !model.needsPassword { Button(AppLocalization.localized("Retry")) { model.reload() } }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        } else {
+        if !model.loading && model.error == nil {
             ArchiveBrowserSplitView(showsPreview: showsPreview) {
                 contentsPanel
             } preview: {
                 previewPanel
             }
+        } else {
+            Color.clear
         }
     }
 
@@ -683,32 +736,12 @@ struct ArchiveBrowserView: View {
         GeometryReader { geometry in
             previewContent
                 .frame(width: geometry.size.width, height: geometry.size.height)
-                .overlay {
-                    if model.previewing && previewProgressVisible {
-                        ProgressView(AppLocalization.localized("Preparing preview…"))
-                            .padding(16)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                    }
-                }
                 .clipped()
-        }
-        .task(id: model.previewing) {
-            previewProgressVisible = false
-            guard model.previewing else { return }
-            do { try await Task.sleep(for: .milliseconds(150)) }
-            catch { return }
-            previewProgressVisible = true
         }
     }
 
     @ViewBuilder private var previewContent: some View {
-        if let error = model.previewError {
-            ContentUnavailableView {
-                Label(AppLocalization.localized("Preview Unavailable"), systemImage: "eye.slash")
-            } description: {
-                Text(error)
-            }
-        } else if let text = model.previewText {
+        if let text = model.previewText {
             ArchiveTextPreview(text: text)
         } else if let image = model.previewImage {
             Image(nsImage: image).resizable().scaledToFit().padding(16)
@@ -719,7 +752,7 @@ struct ArchiveBrowserView: View {
             } description: {
                 Text(appLocalized: "Open Quick Look to preview this file.")
             }
-        } else if !model.previewing {
+        } else if !model.previewing && model.selectedEntry?.isDirectory != false {
             ContentUnavailableView(AppLocalization.localized("Select a File to Preview"), systemImage: "doc.text.magnifyingglass")
         }
     }
@@ -734,7 +767,7 @@ struct ArchiveBrowserView: View {
     }
 
     private func unlock() {
-        guard !password.isEmpty else { return }
+        guard !busy, !password.isEmpty else { return }
         let value = password
         password = ""
         model.load(password: value)

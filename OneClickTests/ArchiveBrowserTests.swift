@@ -471,6 +471,31 @@ struct ArchiveBrowserTests {
         #expect(try Data(contentsOf: extracted.appendingPathComponent(file.lastPathComponent)) == contents)
     }
 
+    @Test @MainActor func failedExtractionStaysOpenAndCanBeDismissedAndRetried() async throws {
+        let archive = URL(fileURLWithPath: "/archive.zip")
+        let permissionError = CocoaError(.fileWriteNoPermission)
+        var attempts = 0
+        var closed = false
+        let model = ArchiveBrowserModel(url: archive) { _, _ in
+            attempts += 1
+            if attempts == 1 { throw permissionError }
+            return archive.deletingPathExtension()
+        }
+        defer { model.close() }
+
+        model.extract { closed = true }
+        try await waitUntil { !model.extracting }
+        #expect(!closed)
+        #expect(model.extractionError == permissionError.localizedDescription)
+
+        model.clearExtractionError()
+        #expect(model.extractionError == nil)
+        model.extract { closed = true }
+        try await waitUntil { !model.extracting }
+        #expect(closed)
+        #expect(attempts == 2)
+    }
+
     @Test(arguments: [ArchiveOperation.zip, .tarGzip])
     func nativeDirectoryReaderPreservesNewlinesAndRejectsLinks(operation: ArchiveOperation) async throws {
         let root = try temporaryDirectory()

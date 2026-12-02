@@ -34,6 +34,8 @@ OneClick-v3.0.1.app.zip.sha256
 
 GitHub 工作流通过 `scripts/deploy.py` 判断是否需要发布、验证这些文件的校验和，并生成发布参数。GitHub 使用工作流的 `contents: write` 权限创建 Release、上传附件并生成更新说明。构建和打包日志在 Actions 中保留 14 天。
 
+打包退出时会清理本次的 Xcode 构建目录和签名中间文件。发布包、校验和及日志保留在输出目录。
+
 ## 安装与重试
 
 此版本采用 ad-hoc 签名，无需 Apple Developer ID 证书、provisioning profile 或公证密钥。首次启动若被 Gatekeeper 拦截，将应用拖到 Applications 并尝试启动后，按照 Apple 的说明在「系统设置 → 隐私与安全性」中允许打开。随后在系统设置中启用 OneClick 的 Finder 扩展。[Apple 安装说明](https://support.apple.com/en-gb/102445)

@@ -7,8 +7,12 @@ case "${1:-}" in
     version|get|check|sync|bump-version|bump-patch|bump-minor|bump-major)
         exec python3 "$ROOT_DIR/scripts/version.py" "$@"
         ;;
+    clean)
+        shift
+        exec python3 "$ROOT_DIR/scripts/clean-build.py" "$@"
+        ;;
     '') ;;
-    *) printf '用法：./build.sh [version|check|sync|bump-patch|bump-minor|bump-major]\n' >&2; exit 1 ;;
+    *) printf '用法：./build.sh [clean [--dry-run]|version|check|sync|bump-patch|bump-minor|bump-major]\n' >&2; exit 1 ;;
 esac
 
 CONFIGURATION="${CONFIGURATION:-Release}"
@@ -16,9 +20,9 @@ BUILD_MODE="${BUILD_MODE:-local}"
 SIGNING_IDENTITY="${SIGNING_IDENTITY:-}"
 INSTALL_DIR="${INSTALL_DIR:-/Applications}"
 BUILD_DIR="$ROOT_DIR/.build"
-APP_PATH="$BUILD_DIR/DerivedData-$BUILD_MODE/Build/Products/$CONFIGURATION/OneClick.app"
 TARGET_APP="$INSTALL_DIR/OneClick.app"
 PREVIOUS_APP="$TARGET_APP"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Support/lsregister
 APP_PROCESS_PATTERN='^(OneClick|RClick)$'
 EXTENSION_PATTERN='/(OneClick|RClick)[.]app/Contents/PlugIns/FinderSyncExt[.]appex/Contents/MacOS/FinderSyncExt([[:space:]]|$)'
 USER_ID="$(id -u)"
@@ -26,6 +30,8 @@ NEEDS_SUDO=false
 WAS_RUNNING=false
 APP_STOPPED=false
 STAGING_DIR=""
+WORK_DIR=""
+APP_PATH=""
 
 fail() { printf '错误：%s\n' "$*" >&2; exit 1; }
 log() { printf '\n==> %s\n' "$*"; }
@@ -37,6 +43,17 @@ as_installer() {
 cleanup() {
     local status=$?
     trap - EXIT
+    if [[ -n "$WORK_DIR" ]]; then
+        # Xcode may register the build product even if installation fails.
+        if [[ -d "$APP_PATH" && ! "$APP_PATH" -ef "$TARGET_APP" ]]; then
+            "$LSREGISTER" -u "$APP_PATH" || printf '提示：撤销 OneClick 构建产物的系统登记失败。\n' >&2
+        fi
+        if [[ -f "$WORK_DIR/build.log" ]]; then
+            mv -fh "$WORK_DIR/build.log" "$BUILD_DIR/build.log" ||
+                printf '提示：无法保存构建日志。\n' >&2
+        fi
+        rm -rf "$WORK_DIR" || printf '提示：无法清理构建目录：%s\n' "$WORK_DIR" >&2
+    fi
     if [[ -n "$STAGING_DIR" ]]; then
         # 替换中途失败时恢复旧版本，不删除唯一的备份。
         if [[ -d "$STAGING_DIR/previous.app" && ! -e "$TARGET_APP" ]]; then
@@ -76,13 +93,16 @@ python3 "$ROOT_DIR/scripts/version.py" check
 
 log "构建 OneClick（${CONFIGURATION}，${BUILD_MODE}）"
 mkdir -p "$BUILD_DIR"
+WORK_DIR="$(mktemp -d "$BUILD_DIR/.local-build.XXXXXX")"
+DERIVED_DATA="$WORK_DIR/DerivedData"
+APP_PATH="$DERIVED_DATA/Build/Products/$CONFIGURATION/OneClick.app"
 BUILD_ARGS=(
     build
     -project "$ROOT_DIR/OneClick.xcodeproj"
     -scheme OneClick
     -configuration "$CONFIGURATION"
     -destination 'platform=macOS'
-    -derivedDataPath "$BUILD_DIR/DerivedData-$BUILD_MODE"
+    -derivedDataPath "$DERIVED_DATA"
 )
 if [[ "$BUILD_MODE" == local ]]; then
     BUILD_ARGS+=(CODE_SIGNING_ALLOWED=NO 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) RC_LOCAL_BUILD')
@@ -95,7 +115,7 @@ else
         BUILD_ARGS+=("CODE_SIGN_IDENTITY=$SIGNING_IDENTITY")
     fi
 fi
-xcodebuild "${BUILD_ARGS[@]}" 2>&1 | tee "$BUILD_DIR/build.log"
+xcodebuild "${BUILD_ARGS[@]}" 2>&1 | tee "$WORK_DIR/build.log"
 
 [[ -x "$APP_PATH/Contents/MacOS/OneClick" ]] || fail "未找到构建产物：$APP_PATH"
 EXTENSION_PATH="$APP_PATH/Contents/PlugIns/FinderSyncExt.appex"
@@ -104,16 +124,16 @@ python3 "$ROOT_DIR/scripts/verify-archive-document-types.py" "$APP_PATH"
 
 if [[ "$BUILD_MODE" == local ]]; then
     log '本地签名（无需开发者账号，保留沙盒）'
-    python3 "$ROOT_DIR/scripts/local-entitlements.py" "$ROOT_DIR" "$BUILD_DIR/Signing"
+    python3 "$ROOT_DIR/scripts/local-entitlements.py" "$ROOT_DIR" "$WORK_DIR/Signing"
     rm -f "$APP_PATH/Contents/embedded.provisionprofile" "$EXTENSION_PATH/Contents/embedded.provisionprofile"
     for helper in 7zz pigz oneclick-pgp; do
         codesign --force --options runtime --timestamp=none --sign - \
             --entitlements "$ROOT_DIR/Vendor/7zip/7zz.entitlements" "$APP_PATH/Contents/Helpers/$helper"
     done
     codesign --force --options runtime --timestamp=none --sign - \
-        --entitlements "$BUILD_DIR/Signing/FinderSyncExt.entitlements" "$EXTENSION_PATH"
+        --entitlements "$WORK_DIR/Signing/FinderSyncExt.entitlements" "$EXTENSION_PATH"
     codesign --force --options runtime --timestamp=none --sign - \
-        --entitlements "$BUILD_DIR/Signing/OneClick.entitlements" "$APP_PATH"
+        --entitlements "$WORK_DIR/Signing/OneClick.entitlements" "$APP_PATH"
 else
     # 签名完整性通过不代表 App Group 已获授权，必须同时检查两份 profile。
     log '验证 App Group 授权'
@@ -227,14 +247,8 @@ if [[ -e "$PREVIOUS_APP" || -L "$PREVIOUS_APP" ]]; then
 fi
 as_installer mv "$STAGING_DIR/OneClick.app" "$TARGET_APP"
 
-# 更新已安装版本的文件关联登记。Xcode 会另行登记构建产物，造成扩展列表重复。
-LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Support/lsregister
+# 更新已安装版本的文件关联登记。
 "$LSREGISTER" -f "$TARGET_APP"
-if [[ ! "$APP_PATH" -ef "$TARGET_APP" ]]; then
-    if ! "$LSREGISTER" -u "$APP_PATH"; then
-        printf '提示：撤销 OneClick 构建产物的系统登记失败。\n' >&2
-    fi
-fi
 
 # 注册新路径，保留用户在系统设置中选择的扩展开关状态。
 TARGET_EXTENSION="$TARGET_APP/Contents/PlugIns/FinderSyncExt.appex"

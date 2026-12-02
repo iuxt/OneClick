@@ -62,16 +62,16 @@ def run_logged(log_path, *args):
             raise subprocess.CalledProcessError(status, args)
 
 
-def build_app(build_dir, version):
-    derived_data = build_dir / DERIVED_DATA
+def build_app(work_dir, log_path, version):
+    derived_data = work_dir / DERIVED_DATA
     run_logged(
-        build_dir / "build.log", "xcodebuild", "build", "-project", "OneClick.xcodeproj", "-scheme", APP,
+        log_path, "xcodebuild", "build", "-project", "OneClick.xcodeproj", "-scheme", APP,
         "-configuration", "Release", "-derivedDataPath", derived_data,
         "-destination", "generic/platform=macOS", "ARCHS=arm64", "MACOSX_DEPLOYMENT_TARGET=27.0",
         "CODE_SIGNING_ALLOWED=NO", "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) RC_LOCAL_BUILD",
         f"CURRENT_PROJECT_VERSION={datetime.now(timezone.utc):%Y%m%d%H%M}", f"MARKETING_VERSION={version}",
     )
-    app = build_dir / BUILT_APP
+    app = work_dir / BUILT_APP
     extension = app / f"Contents/PlugIns/{EXTENSION}.appex"
     for bundle, executable in ((app, APP), (extension, EXTENSION)):
         run("lipo", "-verify_arch", "arm64", bundle / "Contents/MacOS" / executable)
@@ -80,7 +80,7 @@ def build_app(build_dir, version):
                 raise ValueError(f"{bundle.name} does not have release version {version}.")
     run(*script("verify-archive-document-types.py", app))
 
-    signing_dir = build_dir / "Signing"
+    signing_dir = work_dir / "Signing"
     run(*script("local-entitlements.py", ROOT, signing_dir))
     for bundle in (app, extension):
         (bundle / "Contents/embedded.provisionprofile").unlink(missing_ok=True)
@@ -142,10 +142,13 @@ def main():
         version = current_version()
         build_dir = args.build_dir.resolve()
         build_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            package_app(build_dir, build_app(build_dir, version), version)
-        finally:
-            unregister_build_app(build_dir / BUILT_APP)
+        with tempfile.TemporaryDirectory(prefix="oneclick-release-") as directory:
+            work_dir = Path(directory)
+            try:
+                app = build_app(work_dir, build_dir / "build.log", version)
+                package_app(build_dir, app, version)
+            finally:
+                unregister_build_app(work_dir / BUILT_APP)
     except subprocess.CalledProcessError as error:
         parser.exit(error.returncode, f"Build error: {error.cmd[0]} exited with status {error.returncode}.\n")
     except (OSError, ValueError, plistlib.InvalidFileException) as error:

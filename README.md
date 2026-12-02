@@ -113,7 +113,13 @@ Group identifiers consistently in both targets and the shared code. This mode
 verifies App Group authorization before replacing the installed app.
 
 The script asks for administrator privileges only if the installation directory
-requires them. Build output and logs are stored in `.build/`.
+requires them. Each run removes its temporary build and signing files on exit
+and keeps the latest Xcode build log at `.build/build.log`.
+
+To reclaim space from previous local builds, run `./build.sh clean --dry-run`
+to list Xcode caches and test results under `.build/`. Run `./build.sh clean`
+after any Xcode builds and tests finish to remove the listed files. Release
+packages and standalone `.xcarchive` bundles are preserved.
 
 Optional overrides: `CONFIGURATION=Debug ./build.sh`,
 `BUILD_MODE=developer DEVELOPMENT_TEAM="YOUR_TEAM_ID" ./build.sh`, or
