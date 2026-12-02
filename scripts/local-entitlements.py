@@ -5,7 +5,7 @@ import plistlib
 import sys
 
 
-def local_entitlements(source, is_host, directory="/Library/Application Support/RClickLocal"):
+def local_entitlements(source, is_host, directory="/Library/Application Support/OneClickLocal"):
     entitlements = dict(source)
     entitlements.pop("com.apple.security.application-groups", None)
     if is_host:

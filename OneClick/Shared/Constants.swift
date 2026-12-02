@@ -12,6 +12,7 @@ public enum Constants {
     nonisolated static let HomedirPath = Utils.getRealHomeDir()
     /// The identifier for the settings window.
     static let settingsWindowID = "oneclick-settings"
+    nonisolated static let templatesPath = "OneClick/Templates"
     nonisolated static let protectedDirs = [
         HomedirPath + "/Desktop/",
         HomedirPath + "/Desktop/danger/",

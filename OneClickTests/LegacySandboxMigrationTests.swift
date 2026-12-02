@@ -20,7 +20,7 @@ struct LegacySandboxMigrationTests {
         try data.write(to: source)
         defaults.set(true, forKey: "showCommonDirs")
         defaults.set("keep", forKey: "unrelated")
-        let template = legacy.appendingPathComponent("Library/Application Support/RClick/Templates/sample.txt")
+        let template = legacy.appendingPathComponent("Library/Application Support/OneClick/Templates/sample.txt")
         try FileManager.default.createDirectory(at: template.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("template".utf8).write(to: template)
 
@@ -31,7 +31,7 @@ struct LegacySandboxMigrationTests {
         #expect(defaults.string(forKey: "unrelated") == "keep")
         #expect(try Data(contentsOf: source) == data)
         #expect(try Data(contentsOf: template) == Data("template".utf8))
-        #expect(try Data(contentsOf: support.appendingPathComponent("RClick/Templates/sample.txt")) == Data("template".utf8))
+        #expect(try Data(contentsOf: support.appendingPathComponent("OneClick/Templates/sample.txt")) == Data("template".utf8))
         let backup = try Data(contentsOf: support.appendingPathComponent("\(identifier)/PreferencesBeforeUnsandbox.plist"))
         let previous = try #require(PropertyListSerialization.propertyList(from: backup, format: nil) as? [String: Any])
         #expect(previous["showCommonDirs"] as? Bool == true)

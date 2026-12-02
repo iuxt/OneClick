@@ -9,13 +9,13 @@
 需要核对状态和扩展实际来自哪个应用时，在终端运行：
 
 ```sh
-/usr/bin/pluginkit -m -v -i cn.wflixu.RClick.FinderSyncExt
+/usr/bin/pluginkit -m -v -i cn.wflixu.oneclick.FinderSyncExt
 ```
 
 行首的 `+` 表示已启用，`-` 表示已禁用。输出的路径应指向平时使用的 OneClick。终端中也可以为当前用户启用扩展：
 
 ```sh
-/usr/bin/pluginkit -e use -i cn.wflixu.RClick.FinderSyncExt
+/usr/bin/pluginkit -e use -i cn.wflixu.oneclick.FinderSyncExt
 ```
 
 本地开发时，日常使用建议固定从 `/Applications/OneClick.app` 启动，用 `./build.sh` 更新。脚本会检查安装后的登记路径和启用状态。遇到同名条目或路径指向其他构建时，可以按下面的步骤清理旧登记。
@@ -35,7 +35,7 @@ ONECLICK_LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Versions/C
 ```sh
 /usr/bin/swift -e '
 import AppKit
-for url in NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "cn.wflixu.RClick") {
+for url in NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "cn.wflixu.oneclick") {
     print(url.path)
 }
 '
@@ -51,7 +51,7 @@ for url in NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "cn.wfli
         sub(/^path:[[:space:]]*/, "", path)
         sub(/ \(0x[[:xdigit:]]+\)$/, "", path)
     }
-    /^identifier:[[:space:]]+cn\.wflixu\.RClick[[:space:]]*$/ && path != "" {
+    /^identifier:[[:space:]]+cn\.wflixu\.oneclick[[:space:]]*$/ && path != "" {
         print path
         path = ""
     }
@@ -61,7 +61,7 @@ for url in NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "cn.wfli
 需要核对访达扩展来自哪一份应用时，再查 PlugInKit。即使这个命令只返回一条扩展，仍应按应用路径核对系统设置里的重复条目。
 
 ```sh
-/usr/bin/pluginkit -m -A -D -v -i cn.wflixu.RClick.FinderSyncExt
+/usr/bin/pluginkit -m -A -D -v -i cn.wflixu.oneclick.FinderSyncExt
 ```
 
 ## 撤销指定旧副本的登记
@@ -75,7 +75,7 @@ old_app="$HOME/路径/旧构建/OneClick.app"
 /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$old_app/Contents/Info.plist"
 ```
 
-确认输出是 `cn.wflixu.RClick`，同时路径与要保留的副本不同，再执行以下命令。每次处理一个路径。命令会撤销系统登记，应用包和用户数据仍留在磁盘上。
+确认输出是 `cn.wflixu.oneclick`，同时路径与要保留的副本不同，再执行以下命令。每次处理一个路径。命令会撤销系统登记，应用包和用户数据仍留在磁盘上。
 
 ```sh
 "$ONECLICK_LSREGISTER" -u "$old_app"

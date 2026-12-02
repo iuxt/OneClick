@@ -3,10 +3,6 @@
 
 # OneClick
 
-Previously named RClick. Bundle IDs, App Group IDs, database names and template
-storage paths retain their original identifiers to preserve existing settings
-and folder permissions.
-
 [![Swift 6.2](https://img.shields.io/badge/Swift-6.2-ED523F.svg?style=flat)](https://swift.org/)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-✓-orange)](https://developer.apple.com/xcode/swiftui/)
 [![macOS 27+](https://img.shields.io/badge/macOS_27+-Compatible-green)](https://www.apple.com/macos/macos-golden-gate/)
@@ -58,12 +54,9 @@ OneClick uses a dual-process architecture:
 
 Communication between the two processes uses `DistributedNotificationCenter`. Settings are persisted via SwiftData with a shared App Group container.
 
-## 📸 Screenshots
+## Menu Bar Appearance
 
-
-![](./images/oneclick-v2.0.1-screenshot.png)
-
-
+![OneClick menu bar icon in light and dark appearances](./images/branding/menu-bar-preview.png)
 
 ## 📦 Installation
 
@@ -74,6 +67,12 @@ Get the latest release from the [Releases page](https://github.com/iuxt/OneClick
 Download the `.dmg`, open it, and drag **OneClick** to your Applications folder.
 
 > **Note:** On first launch, enable OneClick under **System Settings → General → Login Items & Extensions → Extensions → Finder**. See [Finder menu troubleshooting](docs/oneclick-extension-records.md).
+
+When upgrading from v3.0.0 or earlier, export your settings from the existing
+app under **General → Settings Management** if that option is available. Install
+the new app manually, use **Import Settings** to restore the backup, and enable
+the new Finder extension. The new bundle and storage identifiers give this
+version a separate set of local preferences and database files.
 
 ### Build from Source
 
@@ -97,18 +96,14 @@ The script builds Release by default, quits any running OneClick and its Finder
 extension after a successful build, replaces the app, then launches the new
 version. The default `local` mode needs no Apple developer account. The main app and archive tools run without App Sandbox. The Finder Sync
 extension retains the sandbox required by macOS, with access to
-`~/Library/Application Support/RClickLocal/` for launch markers and IPC.
-The database stays at that existing path, so this change preserves local data.
-On the first launch after upgrading, the host imports its previous container
-preferences and custom templates; the old container and legacy grant records
-are left intact. File operations no longer require app-level folder grants.
-Local preferences use the main app's standard defaults; the extension receives
-menu settings through IPC. Existing App Group data is left untouched, so local
-mode starts with separate settings that persist across local updates.
+`~/Library/Application Support/OneClickLocal/` for the database, launch markers, and IPC.
+Local preferences use the main app's standard defaults, and the extension
+receives menu settings through IPC. Developer-signed builds store their settings
+separately in the App Group.
 
 For developer signing with App Group storage, use `BUILD_MODE=developer ./build.sh`.
 Both targets then need a valid developer certificate and profiles authorizing
-`group.cn.wflixu.RClick`. A different team must configure its own bundle and App
+`group.cn.wflixu.oneclick`. A different team must configure its own bundle and App
 Group identifiers consistently in both targets and the shared code. This mode
 verifies App Group authorization before replacing the installed app.
 
@@ -204,21 +199,21 @@ OneClick supports five languages with the following priority:
 
 Thanks to all the people who have contributed to OneClick!
 
-<a href="https://github.com/wflixu/RClick/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wflixu/RClick" />
+<a href="https://github.com/iuxt/OneClick/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=iuxt/OneClick" />
 </a>
 
-Recent contributions:
+### Selected Upstream Contributions
 
-- **[@SonneFish](https://github.com/SonneFish)** — built-in app presets, per-app visibility and icon styles ([#168](https://github.com/wflixu/RClick/pull/168)); Finder icon-cache and heartbeat performance ([#167](https://github.com/wflixu/RClick/pull/167)); permission status refresh ([#169](https://github.com/wflixu/RClick/pull/169)); quiet offline relaunch and settings reopen ([#170](https://github.com/wflixu/RClick/pull/170))
-- **[@Consciencieux](https://github.com/Consciencieux)** — confirmation before Direct Delete ([#163](https://github.com/wflixu/RClick/pull/163))
-- **[@Juns-g](https://github.com/Juns-g)** — watching mounted volumes so external and network drives show the menu ([#152](https://github.com/wflixu/RClick/pull/152))
-- **[@Dam0rt](https://github.com/Dam0rt)** — French localization ([#149](https://github.com/wflixu/RClick/pull/149))
-- **[@stors789](https://github.com/stors789)** — App Groups provisioning in the release pipeline ([#141](https://github.com/wflixu/RClick/pull/141))
-- **[@EliasMatDev](https://github.com/EliasMatDev)** — Latin American Spanish localization ([#138](https://github.com/wflixu/RClick/pull/138))
-- **[@shoal-rat](https://github.com/shoal-rat)** — Finder observation fix, so the menu appears in every folder ([#126](https://github.com/wflixu/RClick/pull/126))
-- **[@P013onEr](https://github.com/P013onEr)** — string catalogs and trilingual localization ([#120](https://github.com/wflixu/RClick/pull/120)), draggable menu ordering ([#121](https://github.com/wflixu/RClick/pull/121))
-- **[@chunyang-wen](https://github.com/chunyang-wen)** — removed a needless `await` ([#21](https://github.com/wflixu/RClick/pull/21))
+- **[@SonneFish](https://github.com/SonneFish)** — built-in app presets, per-app visibility and icon styles (#168), Finder icon-cache and heartbeat performance (#167), permission status refresh (#169), and quiet offline relaunch and settings reopen (#170)
+- **[@Consciencieux](https://github.com/Consciencieux)** — confirmation before Direct Delete (#163)
+- **[@Juns-g](https://github.com/Juns-g)** — watching mounted volumes so external and network drives show the menu (#152)
+- **[@Dam0rt](https://github.com/Dam0rt)** — French localization (#149)
+- **[@stors789](https://github.com/stors789)** — App Groups provisioning in the release pipeline (#141)
+- **[@EliasMatDev](https://github.com/EliasMatDev)** — Latin American Spanish localization (#138)
+- **[@shoal-rat](https://github.com/shoal-rat)** — Finder observation fix, so the menu appears in every folder (#126)
+- **[@P013onEr](https://github.com/P013onEr)** — string catalogs and trilingual localization (#120), draggable menu ordering (#121)
+- **[@chunyang-wen](https://github.com/chunyang-wen)** — removed a needless `await` (#21)
 
 ## Similar Projects
 

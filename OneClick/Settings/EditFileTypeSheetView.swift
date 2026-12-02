@@ -52,7 +52,7 @@ struct EditFileTypeSheetView: View {
     ]
 
     let templatesDir: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-        .appendingPathComponent("RClick/Templates")
+        .appendingPathComponent(Constants.templatesPath, isDirectory: true)
 
     init(file: NewFile, appState: AppState) {
         self.file = file

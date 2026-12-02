@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
-- Rename the application, Xcode project and release artifacts to OneClick; keep existing bundle and storage identifiers for compatibility
+- Use OneClick for the app, Xcode project, release artifacts, bundle and App Group identifiers, and storage paths
 - Keep Finder workspace icon caches warm with background preloading and main-thread image resizing
 - Use lightweight heartbeat replies and reconnect from the last peer activity
 - Direct Delete now always asks for confirmation before permanently removing files. Hold Option while choosing it to skip the prompt
@@ -80,7 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Language picker in Settings (language is now fully auto-detected)
 - Custom language detection logic (`AppLanguage` enum, `currentLanguage`, `localizedBundle`)
 
-## [2.0.4] - 2026-07-05
+## 2.0.4 - 2026-07-05
 
 ### Fixed
 - Add sandbox entitlement for FinderSyncExt to fix menu rendering in protected directories
@@ -91,7 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 - Bump `actions/checkout` from v4 to v5 in CI workflows
 
-## [2.0.3] - 2026-07-04
+## 2.0.3 - 2026-07-04
 
 ### Fixed
 - Preserve `.app` bundle structure in release ZIP archive
@@ -106,7 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Select latest available Xcode version on CI runner
 - Lower `objectVersion` for Xcode 26.0.1 CI compatibility
 
-## [2.0.1] - 2026-06-28
+## 2.0.1 - 2026-06-28
 
 ### Added
 - Trilingual localization with String Catalogs (zh-Hans, en, ja)
@@ -139,13 +139,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Performance
 - Menu icon loading now uses memory cache for instant display on subsequent right-clicks
 
-## [1.7.2] - 2025-09-27
+## 1.7.2 - 2025-09-27
 
 ### Changed
 - Code signing and entitlements configuration for FinderSync Extension
 - Improved extension loading reliability
 
-## [1.7.0] - 2025-09-27
+## 1.7.0 - 2025-09-27
 
 ### Added
 - Initial stable release with core Finder context menu features
@@ -157,11 +157,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Create New Files from templates
 - Quick Access Folders
 - Dark Mode support
-
----
-
-[2.0.4]: https://github.com/wflixu/RClick/releases/tag/v2.0.4
-[2.0.3]: https://github.com/wflixu/RClick/releases/tag/v2.0.3
-[2.0.1]: https://github.com/wflixu/RClick/releases/tag/v2.0.1
-[1.7.2]: https://github.com/wflixu/RClick/releases/tag/v1.7.2
-[1.7.0]: https://github.com/wflixu/RClick/releases/tag/v1.7.0

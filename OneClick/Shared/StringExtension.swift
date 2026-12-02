@@ -30,13 +30,13 @@ enum Key {
     static let showSubMenuForApplication = "SHOW_SUB_MENU_FOR_APPLICATION"
     static let showSubMenuForAction = "SHOW_SUB_MENU_FOR_ACTION"
     
-    static let apps = "RCLICK_APPs"
-    static let actions = "RCLICK_ACTIONS"
-    static let fileTypes = "RCLICK_FILE_TYPES"
-    static let commonDirs = "RCLICK_COMMON_DIRS"
+    static let apps = "ONECLICK_APPS"
+    static let actions = "ONECLICK_ACTIONS"
+    static let fileTypes = "ONECLICK_FILE_TYPES"
+    static let commonDirs = "ONECLICK_COMMON_DIRS"
     static let showMenuBarExtra = "showMenuBarExtra"
-    static let actionMenuItems = "RCLICK_ACTION_MENU_ITEMS"
-    static let appMenuItems = "RCLICK_APP_MENU_ITEMS"
+    static let actionMenuItems = "ONECLICK_ACTION_MENU_ITEMS"
+    static let appMenuItems = "ONECLICK_APP_MENU_ITEMS"
 
 }
 
@@ -98,7 +98,7 @@ extension UserDefaults {
         // 配置只由主程序持久化，扩展通过 IPC 接收，无需访问受保护的 suite。
         return .standard
 #else
-        if let suite = UserDefaults(suiteName: "group.cn.wflixu.RClick") {
+        if let suite = UserDefaults(suiteName: SharedAppGroup.identifier) {
             return suite
         }
         return .standard

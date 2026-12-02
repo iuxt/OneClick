@@ -420,7 +420,7 @@ class UpdateManager: ObservableObject {
         // Preserve the user's installation location, including ~/Applications.
         let destination = Bundle.main.bundleURL
         return try await UpdateInstaller.install(appURL, to: destination,
-                                                 bundleIdentifier: Bundle.main.bundleIdentifier ?? "cn.wflixu.RClick")
+                                                 bundleIdentifier: Bundle.main.bundleIdentifier ?? SharedAppGroup.hostBundleIdentifier)
     }
 
     // MARK: - App Store 更新引导

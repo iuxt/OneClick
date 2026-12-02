@@ -17,7 +17,7 @@ nonisolated final class LocalIPCTransport: @unchecked Sendable {
     private var active = true
     private var listener: Int32 = -1
     private var connections: [UUID: Connection] = [:]
-    private let logger = Logger(subsystem: "cn.wflixu.RClick", category: "LocalIPC")
+    private let logger = Logger(subsystem: SharedAppGroup.hostBundleIdentifier, category: "LocalIPC")
 
     convenience init(isExtension: Bool, receive: @escaping @Sendable (Data) -> Void,
                      connected: @escaping @Sendable () -> Void,

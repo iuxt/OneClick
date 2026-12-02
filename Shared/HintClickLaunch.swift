@@ -35,9 +35,8 @@ enum HintClickLaunch {
 
 /// Shared by both targets so launch markers and the host settings use one ID.
 nonisolated enum SharedAppGroup {
-    // Keep the pre-OneClick identifier and storage path so existing settings and
-    // folder permissions remain available after the product rename.
-    static let identifier = "group.cn.wflixu.RClick"
+    static let hostBundleIdentifier = "cn.wflixu.oneclick"
+    static let identifier = "group.\(hostBundleIdentifier)"
 
     static let realHomeDirectory: URL = {
         guard let home = getpwuid(getuid())?.pointee.pw_dir else {
@@ -51,7 +50,7 @@ nonisolated enum SharedAppGroup {
     static var containerURL: URL? {
 #if RC_LOCAL_BUILD
         return realHomeDirectory
-            .appendingPathComponent("Library/Application Support/RClickLocal", isDirectory: true)
+            .appendingPathComponent("Library/Application Support/OneClickLocal", isDirectory: true)
 #else
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
 #endif

@@ -21,10 +21,9 @@ SIGNING_IDENTITY="${SIGNING_IDENTITY:-}"
 INSTALL_DIR="${INSTALL_DIR:-/Applications}"
 BUILD_DIR="$ROOT_DIR/.build"
 TARGET_APP="$INSTALL_DIR/OneClick.app"
-PREVIOUS_APP="$TARGET_APP"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Support/lsregister
-APP_PROCESS_PATTERN='^(OneClick|RClick)$'
-EXTENSION_PATTERN='/(OneClick|RClick)[.]app/Contents/PlugIns/FinderSyncExt[.]appex/Contents/MacOS/FinderSyncExt([[:space:]]|$)'
+APP_PROCESS_PATTERN='OneClick'
+EXTENSION_PATTERN='/OneClick[.]app/Contents/PlugIns/FinderSyncExt[.]appex/Contents/MacOS/FinderSyncExt([[:space:]]|$)'
 USER_ID="$(id -u)"
 NEEDS_SUDO=false
 WAS_RUNNING=false
@@ -57,7 +56,7 @@ cleanup() {
     if [[ -n "$STAGING_DIR" ]]; then
         # 替换中途失败时恢复旧版本，不删除唯一的备份。
         if [[ -d "$STAGING_DIR/previous.app" && ! -e "$TARGET_APP" ]]; then
-            if ! as_installer mv "$STAGING_DIR/previous.app" "$PREVIOUS_APP"; then
+            if ! as_installer mv "$STAGING_DIR/previous.app" "$TARGET_APP"; then
                 printf '恢复失败，旧版本保存在：%s/previous.app\n' "$STAGING_DIR" >&2
                 exit 1
             fi
@@ -65,7 +64,7 @@ cleanup() {
         as_installer rm -rf "$STAGING_DIR" || true
     fi
     if [[ "$status" -ne 0 ]] && "$WAS_RUNNING" && "$APP_STOPPED"; then
-        open "$PREVIOUS_APP" || true
+        open "$TARGET_APP" || true
     fi
     exit "$status"
 }
@@ -195,19 +194,13 @@ as_installer mkdir -p "$INSTALL_DIR"
 STAGING_DIR="$(as_installer mktemp -d "$INSTALL_DIR/.OneClick-install.XXXXXX")"
 as_installer ditto "$APP_PATH" "$STAGING_DIR/OneClick.app"
 
-# 旧版应用保留相同 bundle ID；首次安装更名版本时替换旧路径。
-if [[ ! -e "$TARGET_APP" && -d "$INSTALL_DIR/RClick.app" ]] &&
-    [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INSTALL_DIR/RClick.app/Contents/Info.plist" 2>/dev/null)" == cn.wflixu.RClick ]]; then
-    PREVIOUS_APP="$INSTALL_DIR/RClick.app"
-fi
-
 if pgrep -u "$USER_ID" -x "$APP_PROCESS_PATTERN" >/dev/null; then
     WAS_RUNNING=true
     log '退出正在运行的 OneClick'
     osascript <<'APPLESCRIPT' || true
 with timeout of 10 seconds
-    if application id "cn.wflixu.RClick" is running then
-        tell application id "cn.wflixu.RClick" to quit
+    if application id "cn.wflixu.oneclick" is running then
+        tell application id "cn.wflixu.oneclick" to quit
     end if
 end timeout
 APPLESCRIPT
@@ -228,7 +221,7 @@ APPLESCRIPT
     APP_STOPPED=true
 fi
 
-# Finder 扩展是独立进程，也需要结束才能加载新版；匹配新旧应用内的扩展。
+# Finder 扩展是独立进程，也需要结束才能加载新版。
 if pgrep -u "$USER_ID" -f "$EXTENSION_PATTERN" >/dev/null; then
     log '停止旧版 Finder 扩展'
     pkill -TERM -u "$USER_ID" -f "$EXTENSION_PATTERN" || true
@@ -242,8 +235,8 @@ if pgrep -u "$USER_ID" -f "$EXTENSION_PATTERN" >/dev/null; then
 fi
 
 log "安装到 $TARGET_APP"
-if [[ -e "$PREVIOUS_APP" || -L "$PREVIOUS_APP" ]]; then
-    as_installer mv "$PREVIOUS_APP" "$STAGING_DIR/previous.app"
+if [[ -e "$TARGET_APP" || -L "$TARGET_APP" ]]; then
+    as_installer mv "$TARGET_APP" "$STAGING_DIR/previous.app"
 fi
 as_installer mv "$STAGING_DIR/OneClick.app" "$TARGET_APP"
 
@@ -258,7 +251,7 @@ fi
 log '启动 OneClick'
 open "$TARGET_APP"
 
-if extension_match="$(pluginkit -m -v -i cn.wflixu.RClick.FinderSyncExt)"; then
+if extension_match="$(pluginkit -m -v -i cn.wflixu.oneclick.FinderSyncExt)"; then
     IFS=$'\t' read -r election uuid timestamp registered_path <<< "$extension_match"
     if [[ ! "$registered_path" -ef "$TARGET_EXTENSION" ]]; then
         printf '提示：系统未匹配到本次安装的 Finder 扩展。请按 docs/oneclick-extension-records.md 检查登记路径。\n' >&2

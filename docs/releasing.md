@@ -40,6 +40,8 @@ GitHub 工作流通过 `scripts/deploy.py` 判断是否需要发布、验证这�
 
 此版本采用 ad-hoc 签名，无需 Apple Developer ID 证书、provisioning profile 或公证密钥。首次启动若被 Gatekeeper 拦截，将应用拖到 Applications 并尝试启动后，按照 Apple 的说明在「系统设置 → 隐私与安全性」中允许打开。随后在系统设置中启用 OneClick 的 Finder 扩展。[Apple 安装说明](https://support.apple.com/en-gb/102445)
 
-主程序与归档工具关闭 App Sandbox，Finder 扩展保留系统要求的沙盒。此版本将设置存储在 `~/Library/Application Support/RClickLocal/`，与 Developer ID 签名版本的 App Group 数据各自独立。
+主程序与归档工具关闭 App Sandbox，Finder 扩展保留系统要求的沙盒。此版本将设置存储在 `~/Library/Application Support/OneClickLocal/`，与 Developer ID 签名版本的 App Group 数据各自独立。
+
+从 v3.0.0 或更早版本升级时，请手动安装新版。如果旧版提供「通用 → 设置管理」，可以在安装前导出设置和自定义模板，安装后再导入备份。新版使用 `cn.wflixu.oneclick` 标识和独立的设置存储。安装后在系统设置中启用新版 Finder 扩展，并按需重新设置开机启动和文件关联。
 
 临时构建或上传失败时，可以在 Actions 重新运行同一个工作流。重试仍使用原提交的 `VERSION` 和代码。

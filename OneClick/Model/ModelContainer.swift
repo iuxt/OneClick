@@ -103,7 +103,7 @@ class SharedDataManager {
         guard let containerURL = SharedAppGroup.containerURL else {
             throw SharedStoreError.appGroupUnavailable(identifier: appGroupIdentifier)
         }
-        let storeURL = containerURL.appendingPathComponent("RClickDatabase.sqlite")
+        let storeURL = containerURL.appendingPathComponent("OneClickDatabase.sqlite")
 
         // 创建 ModelConfiguration 使用共享路径
         let configuration = ModelConfiguration(

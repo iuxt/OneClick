@@ -48,7 +48,7 @@ final class SettingsManagementService {
         self.config = config
         self.defaults = defaults
         self.templateDirectory = templateDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("RClick/Templates", isDirectory: true)
+            .appendingPathComponent(Constants.templatesPath, isDirectory: true)
     }
 
     func export(_ snapshot: AppConfigData, to url: URL) async throws {

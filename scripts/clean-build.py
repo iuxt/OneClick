@@ -10,12 +10,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD_DIR = ROOT / ".build"
-# DerivedData records absolute paths, including the old checkout and project names.
-PROJECT_PATHS = {
-    str(directory / name)
-    for directory in (ROOT, ROOT.with_name("RClick"))
-    for name in ("OneClick.xcodeproj", "RClick.xcodeproj")
-}
+PROJECT_PATH = str(ROOT / "OneClick.xcodeproj")
 DERIVED_DATA_DIRS = {
     "Build", "CompilationCache.noindex", "Index.noindex", "Logs",
     "ModuleCache.noindex", "SDKExplicitPrecompiledModules", "SDKStatCaches.noindex", "TestResults",
@@ -37,7 +32,7 @@ def cleanup_paths():
     for current, directories, _ in os.walk(BUILD_DIR):
         directory = Path(current)
         workspace = metadata(directory / "info.plist").get("WorkspacePath")
-        is_project_cache = isinstance(workspace, str) and os.path.realpath(workspace) in PROJECT_PATHS
+        is_project_cache = isinstance(workspace, str) and os.path.realpath(workspace) == PROJECT_PATH
         children = sorted(directories)
         directories.clear()
         for name in children:

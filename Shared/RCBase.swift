@@ -400,7 +400,7 @@ struct ActionMenuItem: Codable {
 
 /// Menu item for creating new files
 struct NewFileMenuItem: Codable {
-    static let customFileId = "__rclick_custom_new_file"
+    static let customFileId = "__oneclick_custom_new_file"
 
     let id: String
     let name: String

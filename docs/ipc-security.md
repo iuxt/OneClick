@@ -31,8 +31,8 @@ describes UNIX-domain IPC within that container. Normal target entitlements need
 no extra networking permissions for this arrangement.
 
 The host runs without App Sandbox. Finder Sync extensions must remain sandboxed
-for macOS to load them. Local (`RC_LOCAL_BUILD`) builds keep the existing
-`Library/Application Support/RClickLocal` directory and socket location.
+for macOS to load them. Local (`RC_LOCAL_BUILD`) builds use the
+`Library/Application Support/OneClickLocal` directory for the socket.
 `scripts/local-entitlements.py` grants only the extension file access to this
 directory and outbound access to the exact `ipc.sock` path. The host needs no
 sandbox exception to bind or connect. The rule uses `home-literal`, so release

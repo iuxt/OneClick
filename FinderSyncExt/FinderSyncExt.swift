@@ -673,7 +673,7 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
     }
 
     private func makeCommonDirItem(_ commonDir: CommonDirMenuItem) -> NSMenuItem {
-        let item = NSMenuItem(title: commonDir.name, action: #selector(handleCommonDirClick(_:)), keyEquivalent: "")
+        let item = NSMenuItem(title: commonDir.name, action: #selector(handleCommonDirectorySelection(_:)), keyEquivalent: "")
         item.tag = hashForCommonDir(commonDir)
         item.target = self
         item.image = loadIcon(named: commonDir.icon)
@@ -800,7 +800,7 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
         sendClickEvent(event)
     }
 
-    @objc private func handleCommonDirClick(_ sender: NSMenuItem) {
+    @objc private func handleCommonDirectorySelection(_ sender: NSMenuItem) {
         stopOptionPolling()
         guard let config = cachedMenuConfig,
               let commonDir = config.commonDirs.first(where: { hashForCommonDir($0) == sender.tag }) else {

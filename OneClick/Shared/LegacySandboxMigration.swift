@@ -1,7 +1,6 @@
 import Foundation
 
-/// Import the previous host container once. Database and stored template URLs
-/// remain unchanged; legacy bookmark entities stay in the SwiftData schema.
+/// Import preferences and templates from the sandbox for the current bundle ID.
 nonisolated enum LegacySandboxMigration {
     static let marker = "OneClick.didLeaveAppSandbox.v1"
     static var legacyDataDirectory: URL {
@@ -35,8 +34,8 @@ nonisolated enum LegacySandboxMigration {
             values = dictionary
         }
 
-        let old = legacyData.appendingPathComponent("Library/Application Support/RClick/Templates", isDirectory: true)
-        let new = support.appendingPathComponent("RClick/Templates", isDirectory: true)
+        let old = legacyData.appendingPathComponent("Library/Application Support/\(Constants.templatesPath)", isDirectory: true)
+        let new = support.appendingPathComponent(Constants.templatesPath, isDirectory: true)
         if manager.fileExists(atPath: old.path), !manager.fileExists(atPath: new.path) {
             try manager.createDirectory(at: new.deletingLastPathComponent(), withIntermediateDirectories: true)
             do { try manager.copyItem(at: old, to: new) }
