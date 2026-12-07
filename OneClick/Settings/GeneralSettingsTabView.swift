@@ -18,7 +18,7 @@ enum GeneralSettingsSection {
 @available(macOS 27, *)
 struct GeneralSettingsTabView: View {
     var section: GeneralSettingsSection = .startup
-    @Environment(\.isSettingsPageActive) private var isActive
+    var finderExtensionStatus: FinderExtensionStatus = .unknown
     @AppLog(category: "settings-general")
     private var logger
 
@@ -30,9 +30,6 @@ struct GeneralSettingsTabView: View {
     @State private var backupToImport: URL?
 
     @AppStorage(Key.showMenuBarExtra, store: .group) private var showMenuBarExtra = true
-
-    @State private var finderSyncStatus: PermissionStatus = .unknown
-
 
     var body: some View {
         Group {
@@ -47,39 +44,18 @@ struct GeneralSettingsTabView: View {
                     }
                 }
             case .permissions:
-                SettingsSection(
-                    footer: "Finder extension: enable \"OneClick\" under System Settings > General > Login Items & Extensions > Extensions."
-                ) {
+                SettingsSection(footer: FinderExtensionStatus.enableInstructions) {
                     SettingsRow {
-                        SettingsItemLabel(title: AppLocalization.localized("Finder Extension"), detail: finderSyncStatus.description) {
-                            Image(systemName: finderSyncStatus.icon).foregroundStyle(finderSyncStatus.color)
+                        SettingsItemLabel(title: AppLocalization.localized("Finder Extension"), detail: finderExtensionStatus.description) {
+                            Image(systemName: finderExtensionStatus.icon).foregroundStyle(finderExtensionStatus.color)
                         }
                         Spacer()
-                        Button(AppLocalization.localized("Settings…"), action: openFinderExtensionSettings)
+                        Button(AppLocalization.localized("Open System Settings"), action: FinderExtensionStatus.openSystemSettings)
                     }
                 }
             case .management:
                 management
             }
-        }
-        .onForeground {
-            if isActive && section == .permissions { updatePermissionStatus() }
-        }
-        // 权限状态挂在定时器上：授权发生在系统设置里（本应用在后台），
-        // macOS 的 scenePhase 对窗口级焦点切换不可靠，回到本应用时 onForeground
-        // 不保证触发。仅在当前页面可见时每 2 秒检测，切走后取消轮询。
-        .task(id: isActive) {
-            guard isActive && section == .permissions else { return }
-            while !Task.isCancelled {
-                updatePermissionStatus()
-                do { try await Task.sleep(for: .seconds(2)) }
-                catch { return }
-            }
-        }
-        // 从系统设置切回时立即刷新（窗口重新成为 key window 的那一刻），
-        // 不等下一个 2 秒轮询
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            if isActive && section == .permissions { updatePermissionStatus() }
         }
     }
 
@@ -139,19 +115,6 @@ struct GeneralSettingsTabView: View {
         } message: { url in
             Text(url.lastPathComponent + "\n" + AppLocalization.localized("Importing a backup replaces the current app settings."))
         }
-    }
-
-    private func updatePermissionStatus() {
-        // Finder 扩展状态
-        finderSyncStatus = FIFinderSyncController.isExtensionEnabled ? .enabled : .disabled
-    }
-
-    // MARK: - 权限设置打开
-
-    private func openFinderExtensionSettings() {
-        // macOS 13+ 的系统设置：Finder 扩展开关在"通用 → 登录项与扩展"面板里
-        // （扩展区域底部）。旧锚点 com.apple.AppleFileProvider 在新版设置里无效。
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!)
     }
 
     // MARK: - 设置管理
@@ -235,10 +198,20 @@ struct GeneralSettingsTabView: View {
 
 // MARK: - 权限状态枚举
 
-enum PermissionStatus {
+enum FinderExtensionStatus {
     case enabled
     case disabled
     case unknown
+
+    static let enableInstructions = "Enable OneClick under Finder in System Settings > General > Login Items & Extensions."
+
+    static var current: Self {
+        FIFinderSyncController.isExtensionEnabled ? .enabled : .disabled
+    }
+
+    static func openSystemSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!)
+    }
 
     var icon: String {
         switch self {

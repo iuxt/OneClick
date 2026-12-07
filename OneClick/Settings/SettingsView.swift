@@ -5,6 +5,7 @@
 //  Created by 李旭 on 2024/4/4.
 //
 
+import AppKit
 import SwiftUI
 
 enum Tabs: String, CaseIterable, Identifiable {
@@ -101,6 +102,7 @@ enum SettingsModule: String, CaseIterable, Identifiable {
 @available(macOS 27, *)
 struct SettingsView: View {
     @State private var selectedTab: Tabs = .actions
+    @State private var finderExtensionStatus: FinderExtensionStatus = .unknown
     @EnvironmentObject private var appState: AppState
 
     @ViewBuilder private func page(for tab: Tabs) -> some View {
@@ -112,7 +114,7 @@ struct SettingsView: View {
         case .general:
             GeneralSettingsTabView(section: .startup)
         case .permissions:
-            GeneralSettingsTabView(section: .permissions)
+            GeneralSettingsTabView(section: .permissions, finderExtensionStatus: finderExtensionStatus)
         case .management:
             GeneralSettingsTabView(section: .management)
         case .apps:
@@ -152,6 +154,9 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 pageHeader
                 Divider()
+                if finderExtensionStatus == .disabled && selectedTab != .permissions {
+                    finderExtensionNotice
+                }
                 SettingsPageStack(selection: selectedTab) { tab in
                     if tab == .pgpKeys {
                         page(for: tab)
@@ -180,6 +185,17 @@ struct SettingsView: View {
             .pickerStyle(.menu)
             .labeledContentStyle(SettingsValueStyle())
         }
+        // The switch can change while this window is visible behind System Settings.
+        .task {
+            while !Task.isCancelled {
+                finderExtensionStatus = .current
+                do { try await Task.sleep(for: .seconds(2)) }
+                catch { return }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            finderExtensionStatus = .current
+        }
         .alert(
             Text(appLocalized: "Settings could not be saved"),
             isPresented: Binding(
@@ -191,6 +207,29 @@ struct SettingsView: View {
         } message: {
             Text(appState.lastSaveError ?? "")
         }
+    }
+
+    private var finderExtensionNotice: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(appLocalized: "The Finder extension is off")
+                    .fontWeight(.semibold)
+                Text(appLocalized: FinderExtensionStatus.enableInstructions)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Button(AppLocalization.localized("Open System Settings"), action: FinderExtensionStatus.openSystemSettings)
+        }
+        .padding(12)
+        .background(.orange.opacity(0.09), in: .rect(cornerRadius: 8))
+        .frame(maxWidth: 780)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
     }
 
     private var sidebar: some View {

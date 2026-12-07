@@ -12591,6 +12591,41 @@
         }
       }
     },
+    "Enable OneClick under Finder in System Settings > General > Login Items & Extensions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable OneClick under Finder in System Settings > General > Login Items & Extensions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa OneClick en Finder, en Ajustes del Sistema > General > Ítems de inicio y extensiones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez OneClick dans Finder sous Réglages Système > Général > Ouverture et extensions."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定 > 一般 > ログイン項目と機能拡張の「Finder」で OneClick を有効にしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「系统设置 → 通用 → 登录项与扩展 → Finder」中开启 OneClick。"
+          }
+        }
+      }
+    },
     "Enable common folders" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13151,37 +13186,37 @@
         }
       }
     },
-    "Finder extension: enable \"OneClick\" under System Settings > General > Login Items & Extensions > Extensions." : {
+    "The Finder extension is off" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Finder extension: enable \"OneClick\" under System Settings > General > Login Items & Extensions > Extensions."
+            "value" : "The Finder extension is off"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extensión del Finder: active \"OneClick\" en Ajustes del Sistema > General > Inicio de sesión y extensiones > Extensiones."
+            "value" : "La extensión del Finder está desactivada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extension Finder : activez « OneClick » dans Réglages Système > Général > Ouverture et extensions > Extensions."
+            "value" : "L’extension Finder est désactivée"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Finder拡張：システム設定 > 一般 > ログイン項目と拡張機能 > 拡張機能 で OneClick を有効にしてください。"
+            "value" : "Finder 機能拡張がオフになっています"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Finder 扩展：在「系统设置 → 通用 → 登录项与扩展 → 扩展」中开启 OneClick。"
+            "value" : "Finder 扩展未启用"
           }
         }
       }
@@ -15037,6 +15072,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在新窗口中打开"
+          }
+        }
+      }
+    },
+    "Open System Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes del Sistema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Réglages Système"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定を開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开系统设置"
           }
         }
       }
