@@ -54,12 +54,14 @@ nonisolated struct PGPProtectionOptions: Sendable {
     var signingKey: String?
     var signingPassphrase: String?
     var password: String?
+    var compressZIP = false
 
     var encrypts: Bool { !recipients.isEmpty || password != nil }
 }
 
 nonisolated enum PGPError: LocalizedError {
     case engineUnavailable, noOperation, noRecipients, signingKeyRequired, signingPassphraseRequired, invalidPassphrase
+    case zipCompressionUnsupported
     case duplicateNames, regularFilesOnly(String), failed(String)
 
     var errorDescription: String? {
@@ -76,6 +78,8 @@ nonisolated enum PGPError: LocalizedError {
             AppLocalization.localized("Enter the signing key passphrase.")
         case .invalidPassphrase:
             AppLocalization.localized("Enter a single-line passphrase (up to 511 UTF-8 bytes).")
+        case .zipCompressionUnsupported:
+            AppLocalization.localized("OpenPGP ZIP compression requires every selected recipient key to advertise ZIP support.")
         case .duplicateNames:
             AppLocalization.localized("Files with the same name must be encrypted separately.")
         case .regularFilesOnly(let name):
@@ -145,6 +149,7 @@ nonisolated enum PGPService {
         request.signingKey = options.signingKey
         request.signingPassphrase = options.signingPassphrase
         request.password = options.password
+        request.compressZIP = options.encrypts && options.compressZIP
         _ = try await PGPEngine.run(request)
 
         let stem = job.destination.deletingPathExtension().lastPathComponent

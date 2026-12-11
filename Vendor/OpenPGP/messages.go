@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
@@ -51,6 +52,19 @@ func protect(req request, keys openpgp.EntityList) error {
 	encrypt := len(recipients) > 0 || req.Password != ""
 	if len(req.Files) == 0 || (!encrypt && (len(signers) == 0 || len(req.Files) != 1)) {
 		return fmt.Errorf("invalid OpenPGP operation")
+	}
+	if encrypt && req.CompressZIP {
+		config.DefaultCompressionAlgo = packet.CompressionZIP
+		config.CompressionConfig = &packet.CompressionConfig{Level: 6}
+		now := config.Now()
+		config.Time = func() time.Time { return now }
+		// go-crypto silently falls back to uncompressed output if a recipient omits ZIP.
+		for _, recipient := range recipients {
+			selfSignature, _ := recipient.PrimarySelfSignature(now, config)
+			if selfSignature != nil && !slices.Contains(selfSignature.PreferredCompression, uint8(packet.CompressionZIP)) {
+				return errZIPCompressionUnsupported
+			}
+		}
 	}
 
 	file, err := createOutput(req.Output)

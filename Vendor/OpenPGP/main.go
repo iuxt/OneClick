@@ -17,6 +17,7 @@ type request struct {
 	Files             []string
 	FileName          string
 	Armor             bool
+	CompressZIP       bool
 	Recipients        []string
 	SigningKey        string
 	SigningPassphrase string
@@ -37,6 +38,7 @@ type response struct {
 
 var errSigningPassphrase = errors.New("a signing key passphrase is required")
 var errKeyNotFound = errors.New("the key is no longer in the keyring")
+var errZIPCompressionUnsupported = errors.New("OpenPGP ZIP compression requires every selected recipient key to advertise ZIP support")
 
 func main() {
 	// The app reports process failure separately from operation errors. Avoid
@@ -52,6 +54,8 @@ func main() {
 			out.Code = "signingPassphraseRequired"
 		case errors.Is(err, errKeyNotFound):
 			out.Code = "keyNotFound"
+		case errors.Is(err, errZIPCompressionUnsupported):
+			out.Code = "zipCompressionUnsupported"
 		}
 	}
 	if err := json.NewEncoder(os.Stdout).Encode(out); err != nil {

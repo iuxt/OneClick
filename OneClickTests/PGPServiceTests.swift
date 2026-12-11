@@ -199,7 +199,7 @@ struct PGPServiceTests {
         try Data("second file in ZIP".utf8).write(to: secondSource)
         let combined = try #require(PGPEncryptionJob.make(files: [source, secondSource], separately: false).first)
         let hybrid = try await PGPService.protect(combined, options: PGPProtectionOptions(
-            recipients: [id, signer], signingKey: signer, signingPassphrase: password, password: filePassword
+            recipients: [id, signer], signingKey: signer, signingPassphrase: password, password: filePassword, compressZIP: true
         ), home: recipientHome)
         for (home, passphrase) in [(personalHome, password), (recipientHome, password), (passwordHome, filePassword)] {
             let result = try await PGPService.decrypt(hybrid, passphrase: passphrase, home: home)

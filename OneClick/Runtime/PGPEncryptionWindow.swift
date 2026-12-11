@@ -95,9 +95,11 @@ private struct PGPEncryptionView: View {
     @State private var password = ""
     @State private var confirmation = ""
     @State private var separately = true
+    @State private var compressZIP = false
     @State private var outputFile: URL?
     @State private var outputDirectory: URL?
     @State private var refreshID = 0
+    @State private var initializedKeyOptions = false
     @State private var loading = true
     @State private var keyError: String?
     @State private var task: Task<Void, Never>?
@@ -110,15 +112,15 @@ private struct PGPEncryptionView: View {
     private var signingKeys: [PGPKey] { keys.filter(\.canSign) }
     private var ownKeys: [PGPKey] { keys.filter { $0.hasEncryptionSecret && $0.recipient != nil } }
     private var recipients: [PGPRecipient] { keys.compactMap(\.recipient) }
-    private var signsOnly: Bool { sign && !encryptForSelf && !encryptForOthers && !encryptWithPassword }
+    private var encrypts: Bool { encryptForSelf || encryptForOthers || encryptWithPassword }
+    private var signsOnly: Bool { sign && !encrypts }
     private var jobs: [PGPEncryptionJob] {
         PGPEncryptionJob.make(files: files, separately: separately, format: format, detachedSignature: signsOnly,
                               outputFile: outputFile, outputDirectory: outputDirectory)
     }
     private var outputs: [URL] { results.compactMap(\.output) }
 
-    private var filteredRecipients: [PGPRecipient] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func filterRecipients(_ recipients: [PGPRecipient], query: String) -> [PGPRecipient] {
         guard !query.isEmpty else { return recipients }
         let fingerprintQuery = query.filter { !$0.isWhitespace }
         return recipients.filter { recipient in
@@ -133,8 +135,7 @@ private struct PGPEncryptionView: View {
     }
 
     private var canStart: Bool {
-        guard !jobs.isEmpty,
-              sign || encryptForSelf || encryptForOthers || encryptWithPassword else { return false }
+        guard !jobs.isEmpty, sign || encrypts else { return false }
         if sign {
             guard !loading, signingKeys.contains(where: { $0.id == signerID }),
                   signingPassphrase.isEmpty || PGPService.acceptsDecryptionPassphrase(signingPassphrase) else { return false }
@@ -206,6 +207,10 @@ private struct PGPEncryptionView: View {
                 Label(keyError, systemImage: "exclamationmark.circle")
                     .foregroundStyle(.secondary)
             }
+            option("Encrypt for Others", isOn: $encryptForOthers) {
+                recipientPicker
+            }
+            .disabled(loading)
             option("Sign as", isOn: $sign) {
                 keyPicker("Signing Key", keys: signingKeys, selection: $signerID, emptyKey: "No usable signing keys.")
                 if signerID != nil {
@@ -218,14 +223,13 @@ private struct PGPEncryptionView: View {
                     }
                 }
             }
+            .disabled(loading)
             .onChange(of: signerID) { signingPassphrase = "" }
             .onChange(of: sign) { if !sign { signingPassphrase = "" } }
             option("Encrypt for Me", isOn: $encryptForSelf) {
                 keyPicker("Encrypt for Me", keys: ownKeys, selection: $selfID, emptyKey: "No usable personal encryption keys.")
             }
-            option("Encrypt for Others", isOn: $encryptForOthers) {
-                recipientPicker
-            }
+            .disabled(loading)
             option("Encrypt with Password", isOn: $encryptWithPassword) {
                 Text(appLocalized: "Anyone who has this password can decrypt the files.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -285,58 +289,138 @@ private struct PGPEncryptionView: View {
         }
     }
 
-    private var recipientPicker: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if !recipients.isEmpty {
-                HStack {
-                    TextField(AppLocalization.localized("Search by name, email, or fingerprint"), text: $search)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityLabel(AppLocalization.localized("Search by name, email, or fingerprint"))
-                    let selectionLabel = selected.isEmpty
-                        ? AppLocalization.localized("Select one or more recipients")
-                        : String(format: AppLocalization.localized("%lld selected"), Int64(selected.count))
-                    Text(selectionLabel).font(.callout).foregroundStyle(.secondary)
-                        .layoutPriority(1)
-                }
-                OneClickPanel {
-                    if filteredRecipients.isEmpty {
-                        Text(appLocalized: "No matching PGP recipients.")
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 46)
-                    } else {
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 8) {
-                                ForEach(filteredRecipients) { recipient in
-                                    Toggle(isOn: Binding(
-                                        get: { selected.contains(recipient.id) },
-                                        set: { checked in
-                                            if checked { selected.insert(recipient.id) } else { selected.remove(recipient.id) }
-                                        }
-                                    )) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(recipient.displayName).lineLimit(1).truncationMode(.middle)
-                                            Text(recipient.fingerprint).font(.caption.monospaced())
-                                                .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                                        }
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .contentShape(Rectangle())
+    @ViewBuilder private var recipientPicker: some View {
+        let recipients = self.recipients
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = filterRecipients(recipients, query: query)
+        let matchingIDs = Set(matches.map(\.id))
+        let rowHeight: CGFloat = 44
+
+        if !recipients.isEmpty {
+            OneClickPanel {
+                VStack(spacing: 0) {
+                    VStack(spacing: 8) {
+                        recipientSearchBar
+                        recipientSelectionActions(matchingIDs: matchingIDs, searching: !query.isEmpty)
+                    }
+                    .padding(10)
+                    .background(Color.primary.opacity(0.035))
+
+                    Divider()
+
+                    Group {
+                        if matches.isEmpty {
+                            Text(appLocalized: "No matching PGP recipients.")
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            ScrollView {
+                                LazyVStack(spacing: 0) {
+                                    ForEach(matches) { recipient in
+                                        recipientRow(recipient)
+                                            .frame(height: rowHeight)
+                                            .overlay(alignment: .top) {
+                                                if recipient.id != matches.first?.id {
+                                                    Divider().padding(.leading, 36)
+                                                        .allowsHitTesting(false)
+                                                }
+                                            }
                                     }
-                                    .toggleStyle(.checkbox)
-                                    .help((recipient.userIDs + [recipient.fingerprint]).joined(separator: "\n"))
                                 }
                             }
-                            .padding(8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .scrollBounceBehavior(.basedOnSize)
                         }
-                        .frame(height: CGFloat(8 + 38 * min(filteredRecipients.count, 3)))
                     }
+                    .frame(height: rowHeight * CGFloat(min(recipients.count, 5)))
                 }
-            } else if !loading && keyError == nil {
-                Text(appLocalized: "Import recipient public keys in Settings → OpenPGP → Key Management, then refresh.")
-                    .font(.callout).foregroundStyle(.secondary)
+            }
+        } else if !loading && keyError == nil {
+            Text(appLocalized: "Import recipient public keys in Settings → OpenPGP → Key Management, then refresh.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private var recipientSearchBar: some View {
+        let title = AppLocalization.localized("Search by name, email, or fingerprint")
+        return HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(title, text: $search)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel(title)
+            if !search.isEmpty {
+                let clearTitle = AppLocalization.localized("Clear Search")
+                Button(clearTitle, systemImage: "xmark.circle.fill") { search = "" }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help(clearTitle)
             }
         }
-        .disabled(loading)
+    }
+
+    private func recipientSelectionActions(matchingIDs: Set<String>, searching: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button(AppLocalization.localized(searching ? "Select Results" : "Select All")) {
+                selected.formUnion(matchingIDs)
+            }
+            .disabled(matchingIDs.isSubset(of: selected))
+
+            Button(AppLocalization.localized(searching ? "Invert Results" : "Invert Selection")) {
+                selected.formSymmetricDifference(matchingIDs)
+            }
+            .disabled(matchingIDs.isEmpty)
+
+            Button(AppLocalization.localized("Clear Selection")) { selected.removeAll() }
+                .disabled(selected.isEmpty)
+
+            Spacer(minLength: 0)
+            Text(String(format: AppLocalization.localized("%lld selected"), Int64(selected.count)))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .controlSize(.small)
+        .font(.callout)
+    }
+
+    private func recipientRow(_ recipient: PGPRecipient) -> some View {
+        let selection = Binding(
+            get: { selected.contains(recipient.id) },
+            set: { checked in
+                if checked { selected.insert(recipient.id) } else { selected.remove(recipient.id) }
+            }
+        )
+        let isSelected = selection.wrappedValue
+        return Button {
+            selection.wrappedValue.toggle()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: isSelected ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(recipient.displayName)
+                    if !recipient.userIDs.isEmpty {
+                        Text(recipient.fingerprint)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
+                .truncationMode(.middle)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(isSelected ? Color.accentColor.opacity(0.10) : .clear)
+        }
+        .buttonStyle(.plain)
+        .help((recipient.userIDs + [recipient.fingerprint]).joined(separator: "\n"))
+        .accessibilityRepresentation {
+            Toggle(recipient.displayName, isOn: selection)
+                .toggleStyle(.checkbox)
+        }
     }
 
     private var outputOptions: some View {
@@ -378,6 +462,10 @@ private struct PGPEncryptionView: View {
                     Text(appLocalized: "The selected files will be encrypted as one ZIP archive.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+            }
+            if encrypts {
+                Toggle(AppLocalization.localized("OpenPGP ZIP Compression"), isOn: $compressZIP)
+                    .toggleStyle(.checkbox)
             }
         }
     }
@@ -489,10 +577,13 @@ private struct PGPEncryptionView: View {
             keys = []
         }
         selected.formIntersection(recipients.map(\.id))
-        if refreshID == 0 {
+        if !initializedKeyOptions, keyError == nil {
             signerID = signingKeys.first?.id
             selfID = ownKeys.first?.id
+            sign = signerID != nil
+            encryptForSelf = selfID != nil
             if recipients.isEmpty { encryptForOthers = false }
+            initializedKeyOptions = true
         } else {
             if !signingKeys.contains(where: { $0.id == signerID }) { signerID = nil }
             if !ownKeys.contains(where: { $0.id == selfID }) { selfID = nil }
@@ -509,7 +600,8 @@ private struct PGPEncryptionView: View {
             recipients: recipients,
             signingKey: sign ? signerID : nil,
             signingPassphrase: sign && !signingPassphrase.isEmpty ? signingPassphrase : nil,
-            password: encryptWithPassword ? password : nil
+            password: encryptWithPassword ? password : nil,
+            compressZIP: encrypts && compressZIP
         )
         signingPassphrase = ""
         password = ""

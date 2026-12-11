@@ -10,6 +10,7 @@ nonisolated enum PGPEngine {
         var files: [String]?
         var fileName: String?
         var armor: Bool?
+        var compressZIP: Bool?
         var recipients: [String]?
         var signingKey: String?
         var signingPassphrase: String?
@@ -87,6 +88,7 @@ nonisolated enum PGPEngine {
         }
         switch response.code {
         case "signingPassphraseRequired": throw PGPError.signingPassphraseRequired
+        case "zipCompressionUnsupported": throw PGPError.zipCompressionUnsupported
         case "keyNotFound": throw PGPError.failed(AppLocalization.localized("The key is no longer in the OpenPGP keyring."))
         default:
             if let error = response.error { throw PGPError.failed(error) }

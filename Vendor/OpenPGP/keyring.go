@@ -134,11 +134,12 @@ func generateKey(req request) (*openpgp.Entity, error) {
 		return nil, fmt.Errorf("invalid key generation parameters")
 	}
 	config := &packet.Config{
-		Algorithm:       packet.PubKeyAlgoEdDSA,
-		Curve:           packet.Curve25519,
-		DefaultCipher:   packet.CipherAES256,
-		KeyLifetimeSecs: uint32(req.Years * 365 * 24 * 60 * 60),
-		S2KCount:        65011712,
+		Algorithm:              packet.PubKeyAlgoEdDSA,
+		Curve:                  packet.Curve25519,
+		DefaultCipher:          packet.CipherAES256,
+		DefaultCompressionAlgo: packet.CompressionZIP,
+		KeyLifetimeSecs:        uint32(req.Years * 365 * 24 * 60 * 60),
+		S2KCount:               65011712,
 	}
 	entity, err := openpgp.NewEntity(req.Name, "", req.Email, config)
 	if err != nil {

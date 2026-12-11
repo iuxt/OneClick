@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,6 +12,80 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 	openpgp "github.com/ProtonMail/go-crypto/openpgp/v2"
 )
+
+func TestProtectZIPCompression(t *testing.T) {
+	const password = "test passphrase"
+	recipient, err := generateKey(request{Name: "ZIP Recipient", Password: password})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recipient.DecryptPrivateKeys([]byte(password)); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := openpgp.NewEntity("Recipient without ZIP", "", "", &packet.Config{
+		Algorithm: packet.PubKeyAlgoEdDSA,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	source := filepath.Join(root, "message.txt")
+	if err := os.WriteFile(source, []byte("test message"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, compressZIP := range []bool{false, true} {
+		output := filepath.Join(t.TempDir(), "message.pgp")
+		req := request{
+			Recipients: []string{fingerprint(recipient.PrimaryKey)},
+			Files:      []string{source}, FileName: filepath.Base(source),
+			Output: output, CompressZIP: compressZIP,
+		}
+		if err := protect(req, openpgp.EntityList{recipient}); err != nil {
+			t.Fatal(err)
+		}
+		ciphertext, err := os.ReadFile(output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		packets := packet.NewReader(bytes.NewReader(ciphertext))
+		session, err := packets.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		encryptedKey := session.(*packet.EncryptedKey)
+		if err := encryptedKey.Decrypt(recipient.Subkeys[0].PrivateKey, nil); err != nil {
+			t.Fatal(err)
+		}
+		data, err := packets.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		plaintext, err := data.(*packet.SymmetricallyEncrypted).Decrypt(encryptedKey.CipherFunc, encryptedKey.Key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload, err := packet.Read(plaintext)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, compressed := payload.(*packet.Compressed); compressed != compressZIP {
+			t.Fatalf("CompressZIP=%t produced %T", compressZIP, payload)
+		}
+	}
+
+	output := filepath.Join(root, "unsupported.pgp")
+	err = protect(request{
+		Recipients: []string{fingerprint(recipient.PrimaryKey), fingerprint(legacy.PrimaryKey)},
+		Files:      []string{source}, Output: output, CompressZIP: true,
+	}, openpgp.EntityList{recipient, legacy})
+	if !errors.Is(err, errZIPCompressionUnsupported) {
+		t.Fatalf("expected a ZIP preference error, got %v", err)
+	}
+	if _, err := os.Stat(output); !os.IsNotExist(err) {
+		t.Fatalf("ZIP preference error should leave no output, got stat error %v", err)
+	}
+}
 
 func TestInspectEncryptedFileWithHiddenRecipient(t *testing.T) {
 	key, err := openpgp.NewEntity("Test Key", "", "test@example.test", &packet.Config{Algorithm: packet.PubKeyAlgoEdDSA})
