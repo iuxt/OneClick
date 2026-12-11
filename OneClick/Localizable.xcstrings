@@ -21479,6 +21479,41 @@
       }
     }
   },
+  "Unknown recipient": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Unknown recipient"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "未知收件人"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "不明な受信者"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Destinatario desconocido"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Destinataire inconnu"
+        }
+      }
+    }
+  },
   "Hidden recipient": {
     "extractionState": "manual",
     "localizations": {

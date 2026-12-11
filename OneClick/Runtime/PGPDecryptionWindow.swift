@@ -195,16 +195,7 @@ private struct PGPDecryptionFileDetails: View {
                 Text(appLocalized: failureMessage).fontWeight(.medium)
             }
             if !report.recipientIDs.isEmpty {
-                Text(appLocalized: "Recipient Keys").font(.subheadline.weight(.semibold))
-                ForEach(report.recipientIDs.sorted(), id: \.self) { id in
-                    if id.allSatisfy({ $0 == "0" }) {
-                        Text(appLocalized: "Hidden recipient").foregroundStyle(.secondary)
-                    } else {
-                        Text(result.recipientNames[id].map { "\($0) (\(id))" } ?? id)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-                }
+                recipientList
             }
             if !canDecrypt, report.signatures.isEmpty, report.hasEncryptedData, !report.invalidData {
                 Text(appLocalized: "Sender identity is unavailable. OpenPGP encryption alone records the recipients.")
@@ -239,5 +230,54 @@ private struct PGPDecryptionFileDetails: View {
                     .padding(.top, 4)
             }
         }
+    }
+
+    private var recipientList: some View {
+        OneClickPanel {
+            VStack(spacing: 0) {
+                recipientColumns(
+                    Text(appLocalized: "Recipient Keys").accessibilityAddTraits(.isHeader),
+                    keyID: Text(appLocalized: "Key ID").foregroundStyle(.secondary)
+                )
+                .font(.caption.weight(.semibold))
+                .background(Color.primary.opacity(0.05))
+
+                ForEach(report.recipientIDs.sorted(), id: \.self) { id in
+                    Divider()
+                    recipientRow(id)
+                }
+            }
+        }
+    }
+
+    private func recipientRow(_ id: String) -> some View {
+        let isHidden = id.allSatisfy { $0 == "0" }
+        let name = isHidden ? nil : result.recipientNames[id]
+        let placeholder = isHidden ? "Hidden recipient" : "Unknown recipient"
+
+        return recipientColumns(
+            Text(name ?? AppLocalization.localized(placeholder))
+                .foregroundStyle(name == nil ? .secondary : .primary)
+                .textSelection(.enabled)
+                .help(name ?? ""),
+            keyID: Text(isHidden ? "—" : id)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        )
+        .font(.callout)
+    }
+
+    private func recipientColumns(_ recipient: some View, keyID: some View) -> some View {
+        HStack(spacing: 12) {
+            recipient
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            keyID
+                .frame(width: 132, alignment: .leading)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 28)
     }
 }
