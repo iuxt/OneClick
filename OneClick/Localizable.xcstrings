@@ -4923,37 +4923,107 @@
       }
     }
   },
-  "Settings backups are limited to 64 MiB of template data and 10,000 files.": {
+    "Some entries could not be confirmed in the extracted files. The original archive was kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some entries could not be confirmed in the extracted files. The original archive was kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解压结果中有部分条目无法确认，已保留原压缩包。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展開したファイルの一部を確認できませんでした。元のアーカイブは保持されました。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron confirmar algunas entradas en los archivos extraídos. Se conservó el archivo original."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certaines entrées n’ont pas pu être confirmées dans les fichiers extraits. L’archive d’origine a été conservée."
+          }
+        }
+      }
+    },
+    "The update could not be verified.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The update could not be verified."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法验证此更新。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを検証できませんでした。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo verificar la actualización."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mise à jour n’a pas pu être vérifiée."
+          }
+        }
+      }
+    },
+  "Settings backups are limited to 64 MiB of template data and 10,000 files and folders.": {
     "extractionState": "manual",
     "localizations": {
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Settings backups are limited to 64 MiB of template data and 10,000 files."
+          "value": "Settings backups are limited to 64 MiB of template data and 10,000 files and folders."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "设置备份最多包含 64 MiB 模板数据和 10,000 个文件。"
+          "value": "设置备份最多包含 64 MiB 模板数据，文件和文件夹合计最多 10,000 项。"
         }
       },
       "ja": {
         "stringUnit": {
           "state": "translated",
-          "value": "設定バックアップの上限はテンプレートデータ 64 MiB、ファイル数 10,000 です。"
+          "value": "設定バックアップの上限はテンプレートデータ 64 MiB、ファイルとフォルダの合計 10,000 件です。"
         }
       },
       "es": {
         "stringUnit": {
           "state": "translated",
-          "value": "Las copias se limitan a 64 MiB de plantillas y 10.000 archivos."
+          "value": "Las copias admiten hasta 64 MiB de datos de plantillas y un total de 10.000 archivos y carpetas."
         }
       },
       "fr": {
         "stringUnit": {
           "state": "translated",
-          "value": "Les sauvegardes sont limitées à 64 Mio de modèles et 10 000 fichiers."
+          "value": "Les sauvegardes sont limitées à 64 Mio de données de modèles et à 10 000 fichiers et dossiers au total."
         }
       }
     }

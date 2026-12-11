@@ -23,7 +23,7 @@ nonisolated enum SettingsBackupError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidBackup: AppLocalization.localized("This is not a supported OneClick settings backup.")
-        case .tooLarge: AppLocalization.localized("Settings backups are limited to 64 MiB of template data and 10,000 files.")
+        case .tooLarge: AppLocalization.localized("Settings backups are limited to 64 MiB of template data and 10,000 files and folders.")
         }
     }
 }
@@ -134,12 +134,25 @@ final class SettingsManagementService {
 
 nonisolated enum SettingsBackupIO {
     static let dataLimit = 64 * 1_024 * 1_024
+    private static let entryLimit = 10_000
+
+    private struct TemplateUsage {
+        private(set) var bytes = 0
+        private var entries = 0
+
+        mutating func add(bytes: Int = 0, entries: Int = 1) throws {
+            guard bytes <= dataLimit - self.bytes, entries <= entryLimit - self.entries else {
+                throw SettingsBackupError.tooLarge
+            }
+            self.bytes += bytes
+            self.entries += entries
+        }
+    }
 
     @concurrent
     static func write(_ snapshot: SettingsBackup, templates: [(String, URL)], to url: URL) async throws {
         var backup = snapshot
-        var bytes = 0
-        var count = 0
+        var usage = TemplateUsage()
         for (id, source) in templates {
             let values = try source.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard values.isSymbolicLink != true else { throw SettingsBackupError.invalidBackup }
@@ -148,10 +161,9 @@ nonisolated enum SettingsBackupIO {
             func readFile(_ file: URL, path: String) throws {
                 let values = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
                 guard values.isRegularFile == true else { throw SettingsBackupError.invalidBackup }
-                guard bytes + (values.fileSize ?? 0) <= dataLimit, count < 10_000 else { throw SettingsBackupError.tooLarge }
+                guard (values.fileSize ?? 0) <= dataLimit - usage.bytes else { throw SettingsBackupError.tooLarge }
                 let data = try Data(contentsOf: file)
-                bytes += data.count; count += 1
-                guard bytes <= dataLimit else { throw SettingsBackupError.tooLarge }
+                try usage.add(bytes: data.count)
                 files[path] = data
             }
             if values.isDirectory == true {
@@ -170,9 +182,10 @@ nonisolated enum SettingsBackupIO {
                     let prefix = canonicalSource.path + "/"
                     guard childPath.hasPrefix(prefix) else { throw SettingsBackupError.invalidBackup }
                     let path = String(childPath.dropFirst(prefix.count))
+                    guard safePath(path) else { throw SettingsBackupError.invalidBackup }
                     if info.isDirectory == true {
+                        try usage.add()
                         directories.append(path)
-                        guard directories.count + count <= 10_000 else { throw SettingsBackupError.tooLarge }
                     } else { try readFile(child, path: path) }
                 }
                 if let enumerationError { throw enumerationError }
@@ -193,12 +206,10 @@ nonisolated enum SettingsBackupIO {
         guard data.count <= dataLimit * 2 else { throw SettingsBackupError.tooLarge }
         let backup = try PropertyListDecoder().decode(SettingsBackup.self, from: data)
         guard backup.version == 1 else { throw SettingsBackupError.invalidBackup }
-        var bytes = 0
-        var count = 0
+        var usage = TemplateUsage()
         for template in backup.templates.values {
-            bytes += template.files.values.reduce(0) { $0 + $1.count }
-            count += template.files.count + template.directories.count
-            guard bytes <= dataLimit, count <= 10_000 else { throw SettingsBackupError.tooLarge }
+            try usage.add(bytes: template.files.values.reduce(0) { $0 + $1.count },
+                          entries: template.files.count + template.directories.count)
             if template.isDirectory {
                 guard (Array(template.files.keys) + template.directories).allSatisfy(safePath) else { throw SettingsBackupError.invalidBackup }
             } else {

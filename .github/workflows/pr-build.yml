@@ -50,7 +50,7 @@ jobs:
       - name: Build OneClick
         run: |
           set -euo pipefail
-          xcodebuild build \
+          /usr/bin/env -u GITLAB_TOKEN xcodebuild build \
             -project OneClick.xcodeproj \
             -scheme OneClick \
             -configuration Debug \
@@ -65,7 +65,7 @@ jobs:
       - name: Run Unit Tests
         run: |
           set -euo pipefail
-          xcodebuild test \
+          /usr/bin/env -u GITLAB_TOKEN xcodebuild test \
             -project OneClick.xcodeproj \
             -scheme OneClick \
             -configuration Debug \

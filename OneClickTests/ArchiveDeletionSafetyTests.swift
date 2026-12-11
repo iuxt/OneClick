@@ -9,6 +9,51 @@ struct ArchiveDeletionSafetyTests {
         return url
     }
 
+    @Test func extractionKeepsTheOriginalWhenArchiveEntriesCollide() async throws {
+        let fm = FileManager.default
+        let root = try temporaryDirectory()
+        defer { try? fm.removeItem(at: root) }
+        try Data("first".utf8).write(to: root.appendingPathComponent("one"))
+        try Data("second".utf8).write(to: root.appendingPathComponent("two"))
+        let archive = root.appendingPathComponent("notes.zip")
+        let tar = Process()
+        tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+        tar.currentDirectoryURL = root
+        let caseSensitive = try root.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == true
+        let secondName = caseSensitive ? "Notes.txt" : "notes.txt"
+        tar.arguments = ["-acf", archive.path, "-s", "/^one$/Notes.txt/", "-s", "/^two$/\(secondName)/", "one", "two"]
+        try tar.run()
+        tar.waitUntilExit()
+        try #require(tar.terminationStatus == 0)
+        let contents = try Data(contentsOf: archive)
+
+        do {
+            _ = try await ArchiveService.perform(.init(operation: .extractAndDelete, urls: [archive]))
+            Issue.record("An incomplete extraction must preserve the archive")
+        } catch let ArchiveError.sourceDeletionFailed(output, _) {
+            #expect(try fm.contentsOfDirectory(atPath: output.path).count == 1)
+        }
+        #expect(try Data(contentsOf: archive) == contents)
+    }
+
+    @Test(arguments: [ArchiveOperation.zip, .sevenZip])
+    func compressionUsesLiteralSelectionsAndWildcardExclusions(operation: ArchiveOperation) async throws {
+        let fm = FileManager.default
+        let root = try temporaryDirectory()
+        defer { try? fm.removeItem(at: root) }
+        let literal = root.appendingPathComponent("note?.txt")
+        let folder = root.appendingPathComponent("folder", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        for file in [literal, root.appendingPathComponent("note1.txt"), folder.appendingPathComponent("excluded.tmp"),
+                     folder.appendingPathComponent("included.txt")] {
+            try Data("content".utf8).write(to: file)
+        }
+        let archive = try await ArchiveService.perform(.init(operation: operation, urls: [literal, folder]),
+                                                        settings: .init(excludeFiles: true, exclusionList: "*.tmp"))
+        let entries = try await ArchiveBrowserService.list(archive)
+        #expect(Set(entries.filter { !$0.isDirectory }.map(\.normalizedPath)) == ["note?.txt", "folder/included.txt"])
+    }
+
     @Test(arguments: [ArchiveOperation.zip, .sevenZip], [false, true])
     func excludedSourcesAreKeptEvenWhenArchiveVerificationPasses(operation: ArchiveOperation, directory: Bool) async throws {
         let fm = FileManager.default

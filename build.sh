@@ -114,7 +114,8 @@ else
         BUILD_ARGS+=("CODE_SIGN_IDENTITY=$SIGNING_IDENTITY")
     fi
 fi
-xcodebuild "${BUILD_ARGS[@]}" 2>&1 | tee "$WORK_DIR/build.log"
+# Xcode records script-phase environments in its build cache.
+/usr/bin/env -u GITLAB_TOKEN -u ONECLICK_UPDATE_SIGNING_KEY xcodebuild "${BUILD_ARGS[@]}" 2>&1 | tee "$WORK_DIR/build.log"
 
 [[ -x "$APP_PATH/Contents/MacOS/OneClick" ]] || fail "未找到构建产物：$APP_PATH"
 EXTENSION_PATH="$APP_PATH/Contents/PlugIns/FinderSyncExt.appex"

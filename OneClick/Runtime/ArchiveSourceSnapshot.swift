@@ -5,12 +5,13 @@ import Foundation
 /// omitted by exclusion rules. Never recursively remove a live source directory.
 nonisolated struct ArchiveSourceSnapshot {
     enum Failure: LocalizedError {
-        case changed, notArchived
+        case changed, notArchived, incompleteExtraction
 
         var errorDescription: String? {
             let key = switch self {
             case .changed: "The source files changed during the operation. Deletion was stopped to protect the remaining originals."
             case .notArchived: "Some source files were excluded or could not be confirmed in the archive. Originals were kept."
+            case .incompleteExtraction: "Some entries could not be confirmed in the extracted files. The original archive was kept."
             }
             return AppLocalization.localized(key)
         }
@@ -85,6 +86,34 @@ nonisolated struct ArchiveSourceSnapshot {
                   let entry = archived[String(url.path.dropFirst(prefix.count))],
                   info.isDirectory == entry.isDirectory, info.isLink == entry.isLink,
                   info.isDirectory || info.isLink || info.size == entry.size else { throw Failure.notArchived }
+        }
+    }
+
+    static func requireExtractedCoverage(of entries: [ArchiveEntry], in directory: URL) throws {
+        let output = try Self([directory])
+        let prefix = directory.path + "/"
+        var extracted: [String: Fingerprint] = [:]
+        for (url, info) in output.nodes where url != directory {
+            guard url.path.hasPrefix(prefix) else { throw Failure.incompleteExtraction }
+            extracted[String(url.path.dropFirst(prefix.count))] = info
+        }
+        var seen: Set<String> = []
+        for entry in entries {
+            try Task.checkCancellation()
+            let path = entry.normalizedPath
+            let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+            if entry.isDirectory && (path == "." || (path.isEmpty && entry.path.hasPrefix("./"))) { continue }
+            guard !path.isEmpty, !parts.contains(""), !parts.contains("..") else { throw Failure.incompleteExtraction }
+            let relativePath = parts.filter { $0 != "." }.joined(separator: "/")
+            guard seen.insert(relativePath).inserted, let actual = extracted[relativePath],
+                  actual.isDirectory == entry.isDirectory else { throw Failure.incompleteExtraction }
+            if entry.isLink {
+                // Listings can mark a hard link as a link even though lstat
+                // reports the extracted directory entry as a regular file.
+                guard actual.isLink || actual.mode & S_IFMT == S_IFREG else { throw Failure.incompleteExtraction }
+            } else if !entry.isDirectory {
+                guard actual.mode & S_IFMT == S_IFREG, actual.size == entry.size else { throw Failure.incompleteExtraction }
+            }
         }
     }
 

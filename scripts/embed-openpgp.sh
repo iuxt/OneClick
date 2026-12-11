@@ -8,6 +8,10 @@ if ! command -v go >/dev/null; then
 fi
 
 export GOWORK=off GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=darwin
+case "$(go env GOVERSION)" in
+    go1.26|go1.26.[0-9]|go1.26.10|go1.26.11) export GOTOOLCHAIN=go1.26.12 ;;
+    go1.27|go1.27.[0-4]) export GOTOOLCHAIN=go1.27.5 ;;
+esac
 cd "$SRCROOT/Vendor/OpenPGP"
 helpers="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
 licenses="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/OpenPGP"

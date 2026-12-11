@@ -552,10 +552,11 @@ nonisolated enum ArchiveService {
                         ? (isZIP ? [request.zipUsesAES256 ? "-mem=AES256" : "-mem=ZipCrypto", "-p"]
                            : [request.encryptFileNames ? "-mhe=on" : "-mhe=off", "-p"]) : []
                     let level = request.compressionLevel.map { ["-mx=\($0.rawValue)"] } ?? []
-                    let exclusions = settings.exclusionPatterns.map { "-xr!" + $0 }
+                    // Selection paths are literal. Enable wildcards only for the exclusion switches.
+                    let exclusions = settings.exclusionPatterns.map { "-xrw!" + $0 }
                     let volumes = request.volumeSize.map { ["-v\($0)b"] } ?? []
                     let solid = request.solid.map { [$0 ? "-ms=on" : "-ms=off"] } ?? []
-                    arguments = ["a"] + formatOptions + encryption + level + exclusions + volumes + solid + ["-snl", "-y", "-bsp1", "-bb0", "-sccUTF-8", result.path, "--"]
+                    arguments = ["a"] + formatOptions + encryption + level + exclusions + volumes + solid + ["-spd", "-snl", "-y", "-bsp1", "-bb0", "-sccUTF-8", result.path, "--"]
                         + request.urls.map { "./" + $0.lastPathComponent }
                 } else {
                     let exclusions = settings.exclusionPatterns.flatMap { ["--exclude", $0] }
@@ -586,16 +587,21 @@ nonisolated enum ArchiveService {
                 try Task.checkCancellation()
             }
             var deletionError: Error?
-            if let sourceSnapshot, !request.operation.isExtraction {
+            if let sourceSnapshot {
                 do {
-                    let archive = request.volumeSize == nil ? result : result.appendingPathExtension("001")
-                    let entries = try await ArchiveBrowserService.list(archive, password: password)
-                    try sourceSnapshot.requireCoverage(in: entries, relativeTo: parent)
+                    if request.operation.isExtraction {
+                        let entries = try await ArchiveBrowserService.list(first, password: password)
+                        try ArchiveSourceSnapshot.requireExtractedCoverage(of: entries, in: result)
+                    } else {
+                        let archive = request.volumeSize == nil ? result : result.appendingPathExtension("001")
+                        let entries = try await ArchiveBrowserService.list(archive, password: password)
+                        try sourceSnapshot.requireCoverage(in: entries, relativeTo: parent)
+                    }
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
-                    // A usable archive is still published, but uncertain coverage
-                    // must never authorize deleting the originals.
+                    // Publish what the tool produced and keep every original if
+                    // coverage could not be established.
                     deletionError = error
                 }
             }

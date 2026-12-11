@@ -72,12 +72,14 @@ struct UpdateView: View {
                 }
                 .buttonStyle(.glass)
                 
-                Button(AppLocalization.localized("Download and Install")) {
-                    Task {
-                        await updateManager.downloadAndInstallUpdate()
+                if updateManager.canInstallAutomatically(release) {
+                    Button(AppLocalization.localized("Download and Install")) {
+                        Task {
+                            await updateManager.downloadAndInstallUpdate()
+                        }
                     }
+                    .buttonStyle(.glassProminent)
                 }
-                .buttonStyle(.glassProminent)
             }
             .disabled(updateManager.isDownloading)
         }

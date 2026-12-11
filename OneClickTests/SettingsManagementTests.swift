@@ -106,6 +106,29 @@ struct SettingsManagementTests {
         }
     }
 
+    @Test func backupDirectoryLimitIsSharedAcrossTemplates() async throws {
+        try await withFixture { root, _, _, _ in
+            let fm = FileManager.default
+            let templates = try [("a", 5_000), ("b", 5_001)].map { id, count in
+                let folder = root.appendingPathComponent(id, isDirectory: true)
+                try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+                for index in 0..<count {
+                    try fm.createDirectory(at: folder.appendingPathComponent(String(index)), withIntermediateDirectories: false)
+                }
+                return (id, folder)
+            }
+            let destination = root.appendingPathComponent("backup.plist")
+            let snapshot = SettingsBackup(configuration: Data())
+            await #expect(throws: SettingsBackupError.tooLarge) {
+                try await SettingsBackupIO.write(snapshot, templates: templates, to: destination)
+            }
+            #expect(!fm.fileExists(atPath: destination.path))
+            try fm.removeItem(at: templates[1].1.appendingPathComponent("5000"))
+            try await SettingsBackupIO.write(snapshot, templates: templates, to: destination)
+            #expect(try await SettingsBackupIO.read(destination).templates.values.flatMap(\.directories).count == 10_000)
+        }
+    }
+
     @Test func resetRestoresDefaultsAndRetainsFolderGrantsAndUnrelatedPreferences() async throws {
         try await withFixture { _, config, defaults, service in
             try config.save(AppConfigData(apps: [OpenWithApp(id: "custom", appURL: URL(fileURLWithPath: "/tmp/Custom.app"))]))

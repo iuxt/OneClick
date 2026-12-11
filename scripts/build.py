@@ -64,20 +64,26 @@ def run_logged(log_path, *args):
 
 def build_app(work_dir, log_path, version):
     derived_data = work_dir / DERIVED_DATA
+    update_public_key = os.environ.get("ONECLICK_UPDATE_PUBLIC_KEY", "")
     run_logged(
-        log_path, "xcodebuild", "build", "-project", "OneClick.xcodeproj", "-scheme", APP,
+        log_path, "/usr/bin/env", "-u", "GITLAB_TOKEN", "-u", "ONECLICK_UPDATE_SIGNING_KEY", "xcodebuild",
+        "build", "-project", "OneClick.xcodeproj", "-scheme", APP,
         "-configuration", "Release", "-derivedDataPath", derived_data,
         "-destination", "generic/platform=macOS", "ARCHS=arm64", "MACOSX_DEPLOYMENT_TARGET=27.0",
         "CODE_SIGNING_ALLOWED=NO", "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) RC_LOCAL_BUILD",
         f"CURRENT_PROJECT_VERSION={datetime.now(timezone.utc):%Y%m%d%H%M}", f"MARKETING_VERSION={version}",
+        f"ONECLICK_UPDATE_PUBLIC_KEY={update_public_key}",
     )
     app = work_dir / BUILT_APP
     extension = app / f"Contents/PlugIns/{EXTENSION}.appex"
     for bundle, executable in ((app, APP), (extension, EXTENSION)):
         run("lipo", "-verify_arch", "arm64", bundle / "Contents/MacOS" / executable)
         with (bundle / "Contents/Info.plist").open("rb") as plist:
-            if plistlib.load(plist).get("CFBundleShortVersionString") != version:
+            info = plistlib.load(plist)
+            if info.get("CFBundleShortVersionString") != version:
                 raise ValueError(f"{bundle.name} does not have release version {version}.")
+            if bundle == app and info.get("OneClickUpdatePublicKey", "") != update_public_key:
+                raise ValueError("The packaged app does not contain the configured update public key.")
     run(*script("verify-archive-document-types.py", app))
 
     signing_dir = work_dir / "Signing"

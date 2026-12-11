@@ -5,7 +5,6 @@
 //  Created by 李旭 on 2024/4/4.
 //
 import AppKit
-import ApplicationServices
 import Foundation
 import SwiftUI
 import SwiftData
@@ -260,11 +259,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func handleClickEvent(_ event: ClickEventPayload) async {
-        // 主程序也读一次实时状态：扩展可能报告 false（没有事件上下文），
-        // 也可能是还没更新的旧版扩展根本没带这个字段。任一来源看到 Option 都算按下。
-        let liveOption = Self.isOptionKeyPressed()
-        let optionKeyPressed = (event.optionKeyPressed ?? false) || liveOption
-        logger.info("Click option: payload=\(String(describing: event.optionKeyPressed)) live=\(liveOption) resolved=\(optionKeyPressed)")
         logger.debug("Handling click event: \(event.itemId) type=\(event.itemType.rawValue) trigger=\(event.trigger.rawValue) target=\(event.target)")
 
         let actionService = RCRuntime.shared.actionService
@@ -277,20 +271,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 rid: event.itemId,
                 target: event.target,
                 trigger: event.trigger.rawValue,
-                optionKeyPressed: optionKeyPressed
+                optionKeyPressed: event.optionKeyPressed == true
             )
         case .newFile:
             await actionService.createFile(rid: event.itemId, target: event.target)
         case .commonDir:
             await actionService.openCommonDirs(target: event.target)
         }
-    }
-
-    /// 实时修饰键状态。NSEvent 与窗口服务器两条来源都试一遍，任一看到按下即算。
-    private static func isOptionKeyPressed() -> Bool {
-        if NSEvent.modifierFlags.contains(.option) { return true }
-        return CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate)
-            || CGEventSource.flagsState(.hidSystemState).contains(.maskAlternate)
     }
 
     // MARK: - 重连机制

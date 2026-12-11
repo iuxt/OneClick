@@ -2,10 +2,16 @@
 """Prepare a GitHub Release from VERSION and verify its packaged assets."""
 
 import argparse
+from base64 import b64encode
+import json
+import os
 from pathlib import Path
+import plistlib
 import re
 import subprocess
 import sys
+import tempfile
+from zipfile import BadZipFile, ZipFile
 
 from build import DEFAULT_BUILD_DIR, ROOT, checksum, current_version, package_names, script
 
@@ -46,15 +52,61 @@ def plan(before):
     print(f"publish=true\ntag={tag}")
 
 
+def sign_update_manifest(package, version, digest, public_key, private_key):
+    with ZipFile(package) as archive:
+        info = plistlib.loads(archive.read("OneClick.app/Contents/Info.plist"))
+    bundle_identifier = "cn.wflixu.oneclick"
+    if (info.get("CFBundleIdentifier") != bundle_identifier
+            or info.get("CFBundleShortVersionString") != version
+            or info.get("OneClickUpdatePublicKey") != public_key):
+        raise ValueError("The update package does not match the app, version and public key being published.")
+
+    key_data = private_key.encode("ascii")
+    derived_public_key = subprocess.check_output(
+        ["/usr/bin/openssl", "ec", "-pubout", "-param_enc", "named_curve", "-outform", "DER", "-passin", "pass:"],
+        input=key_data, stderr=subprocess.DEVNULL
+    )
+    # SubjectPublicKeyInfo for an uncompressed P-256 public key.
+    p256_header = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200")
+    if not derived_public_key.startswith(p256_header) or b64encode(derived_public_key).decode("ascii") != public_key:
+        raise ValueError("The update signing key must be a P-256 key matching ONECLICK_UPDATE_PUBLIC_KEY.")
+    manifest = json.dumps({
+        "version": version, "bundleIdentifier": bundle_identifier, "asset": package.name,
+        "size": package.stat().st_size, "sha256": digest,
+    }, separators=(",", ":")).encode("utf-8")
+    with tempfile.TemporaryDirectory(prefix="oneclick-manifest-") as directory:
+        payload = Path(directory) / "manifest.json"
+        payload.write_bytes(manifest)
+        signature = subprocess.check_output(
+            ["/usr/bin/openssl", "dgst", "-sha256", "-sign", "/dev/stdin", "-passin", "pass:", str(payload)],
+            input=key_data
+        )
+    output = package.with_name("oneclick-update.json")
+    output.write_text(json.dumps({
+        "manifest": b64encode(manifest).decode("ascii"),
+        "signature": b64encode(signature).decode("ascii"),
+    }), encoding="utf-8")
+    return output
+
+
 def assets(build_dir):
-    names = package_names(current_version())
+    public_key = os.environ.get("ONECLICK_UPDATE_PUBLIC_KEY", "")
+    # Keep the signing secret out of every subprocess environment.
+    private_key = os.environ.pop("ONECLICK_UPDATE_SIGNING_KEY", "")
+    if bool(public_key) != bool(private_key):
+        raise ValueError("Configure both the update public key and signing key, or leave both empty.")
+    version = current_version()
+    names = package_names(version)
     files = []
     for name in names:
         package = build_dir / "packages" / name
         digest = package.with_name(name + ".sha256")
-        if digest.read_text(encoding="ascii") != checksum(package):
+        expected = checksum(package)
+        if digest.read_text(encoding="ascii") != expected:
             raise ValueError(f"SHA-256 mismatch for {package}.")
         files.extend((package, digest))
+        if public_key and name.endswith(".app.zip"):
+            files.append(sign_update_manifest(package, version, expected.split()[0], public_key, private_key))
     notes = build_dir / "release-notes.md"
     notes.write_text(INSTALL_NOTES, encoding="utf-8")
     print(f"notes={notes}\nfiles<<EOF")
@@ -78,7 +130,7 @@ def main():
             assets(args.build_dir.resolve())
     except subprocess.CalledProcessError as error:
         parser.exit(error.returncode, f"Release error: {error.cmd[0]} exited with status {error.returncode}.\n")
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, KeyError, BadZipFile) as error:
         parser.exit(1, f"Release error: {error}\n")
 
 

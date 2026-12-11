@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import OneClick
@@ -16,7 +17,7 @@ struct UpdateInstallerTests {
         let contents = url.appendingPathComponent("Contents")
         try fm.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
         let info = ["CFBundleIdentifier": identifier ?? bundleIdentifier, "CFBundleExecutable": "Probe",
-                    "CFBundlePackageType": "APPL", "CFBundleVersion": version]
+                    "CFBundlePackageType": "APPL", "CFBundleShortVersionString": version]
         try PropertyListEncoder().encode(info).write(to: contents.appendingPathComponent("Info.plist"))
         let executable = contents.appendingPathComponent("MacOS/Probe")
         try Data("#!/bin/sh\nexit 0\n".utf8).write(to: executable)
@@ -32,13 +33,13 @@ struct UpdateInstallerTests {
         let incoming = root.appendingPathComponent("Incoming.app")
         try app(at: installed, version: "old")
         try app(at: incoming, version: "new")
-        let result = try await UpdateInstaller.install(incoming, to: installed, bundleIdentifier: bundleIdentifier)
+        let result = try await UpdateInstaller.install(incoming, to: installed, bundleIdentifier: bundleIdentifier, version: "new")
         #expect(result == installed)
         #expect(try String(contentsOf: installed.appendingPathComponent("Contents/version"), encoding: .utf8) == "new")
         #expect(try fm.contentsOfDirectory(atPath: root.path).sorted() == ["Incoming.app", "My App.app"])
     }
 
-    @Test(arguments: ["wrong-identifier", "missing-executable", "missing-source"])
+    @Test(arguments: ["wrong-identifier", "wrong-version", "missing-executable", "missing-source"])
     func failedPreparationPreservesTheInstalledApplication(failure: String) async throws {
         let fm = FileManager.default
         let root = try temporaryDirectory()
@@ -47,14 +48,51 @@ struct UpdateInstallerTests {
         let incoming = root.appendingPathComponent("Incoming.app")
         try app(at: installed, version: "old")
         if failure != "missing-source" {
-            try app(at: incoming, version: "new", identifier: failure == "wrong-identifier" ? "unrelated.app" : nil)
+            try app(at: incoming, version: failure == "wrong-version" ? "older" : "new",
+                    identifier: failure == "wrong-identifier" ? "unrelated.app" : nil)
             if failure == "missing-executable" { try fm.removeItem(at: incoming.appendingPathComponent("Contents/MacOS/Probe")) }
         }
         await #expect(throws: (any Error).self) {
-            try await UpdateInstaller.install(incoming, to: installed, bundleIdentifier: bundleIdentifier)
+            try await UpdateInstaller.install(incoming, to: installed, bundleIdentifier: bundleIdentifier, version: "new")
         }
         #expect(try String(contentsOf: installed.appendingPathComponent("Contents/version"), encoding: .utf8) == "old")
         #expect(try fm.contentsOfDirectory(atPath: root.path).allSatisfy { !$0.hasPrefix(".oneclick-update-") })
+    }
+
+    @Test func updateManifestAuthenticatesThePackageAndRejectsChanges() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let asset = "OneClick-v4.2.0.app.zip"
+        let contents = Data("original package".utf8)
+        let file = root.appendingPathComponent(asset)
+        try contents.write(to: file)
+        let sha256 = SHA256.hash(data: contents).map { String(format: "%02x", $0) }.joined()
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "version": "4.2.0", "bundleIdentifier": bundleIdentifier, "asset": asset,
+            "size": contents.count, "sha256": sha256,
+        ])
+        let key = P256.Signing.PrivateKey()
+        let signature = try key.signature(for: payload).derRepresentation
+        let envelope = try JSONEncoder().encode(["manifest": payload, "signature": signature])
+        let manifest = try UpdateManifest.authenticate(envelope, using: key.publicKey, version: "4.2.0",
+                                                        bundleIdentifier: bundleIdentifier, asset: asset)
+        try await manifest.verifyPackage(at: file)
+
+        let changed = try JSONEncoder().encode(["manifest": payload + Data(" ".utf8), "signature": signature])
+        #expect(throws: UpdateManifest.Failure.unverified) {
+            try UpdateManifest.authenticate(changed, using: key.publicKey, version: "4.2.0",
+                                            bundleIdentifier: bundleIdentifier, asset: asset)
+        }
+        #expect(throws: UpdateManifest.Failure.unverified) {
+            try UpdateManifest.authenticate(envelope, using: P256.Signing.PrivateKey().publicKey, version: "4.2.0",
+                                            bundleIdentifier: bundleIdentifier, asset: asset)
+        }
+        #expect(throws: UpdateManifest.Failure.unverified) {
+            try UpdateManifest.authenticate(envelope, using: key.publicKey, version: "4.2.1",
+                                            bundleIdentifier: bundleIdentifier, asset: asset)
+        }
+        try Data(repeating: 0, count: contents.count).write(to: file)
+        await #expect(throws: UpdateManifest.Failure.unverified) { try await manifest.verifyPackage(at: file) }
     }
 
     @Test(.timeLimit(.minutes(1)))

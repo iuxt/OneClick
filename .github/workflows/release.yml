@@ -63,11 +63,16 @@ jobs:
 
       - name: Build and Package
         if: steps.release.outputs.publish == 'true'
+        env:
+          ONECLICK_UPDATE_PUBLIC_KEY: ${{ vars.ONECLICK_UPDATE_PUBLIC_KEY }}
         run: bash scripts/build.py
 
       - name: Verify Release Assets
         if: steps.release.outputs.publish == 'true'
         id: assets
+        env:
+          ONECLICK_UPDATE_PUBLIC_KEY: ${{ vars.ONECLICK_UPDATE_PUBLIC_KEY }}
+          ONECLICK_UPDATE_SIGNING_KEY: ${{ secrets.ONECLICK_UPDATE_SIGNING_KEY }}
         run: python3 scripts/deploy.py assets >> "$GITHUB_OUTPUT"
 
       - name: Create Release

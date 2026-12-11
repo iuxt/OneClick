@@ -36,6 +36,20 @@ GitHub 工作流通过 `scripts/deploy.py` 判断是否需要发布、验证这�
 
 打包退出时会清理本次的 Xcode 构建目录和签名中间文件。发布包、校验和及日志保留在输出目录。
 
+## 配置应用内更新
+
+Release 工作流可以为更新包生成 `oneclick-update.json`。OneClick 使用应用包内的 P-256 公钥验证清单签名和 ZIP 的 SHA-256，再解压并核对应用标识和版本。未配置更新签名的构建仍可从 GitHub Releases 手动安装。
+
+在仓库外的私有目录生成并保管更新签名密钥。
+
+```bash
+umask 077
+openssl ecparam -name prime256v1 -genkey -noout -out oneclick-update.pem
+openssl ec -in oneclick-update.pem -pubout -param_enc named_curve -outform DER | base64 | tr -d '\n'
+```
+
+在 GitHub Actions 将 PEM 私钥设为密钥 `ONECLICK_UPDATE_SIGNING_KEY`，将命令输出的单行公钥设为变量 `ONECLICK_UPDATE_PUBLIC_KEY`。私钥只在签名步骤使用。第一版支持签名验证的应用需从可信的 Release 手动安装，后续版本可通过应用内更新安装。保留同一更新密钥以维持已安装版本的验证能力。
+
 ## 安装与重试
 
 此版本采用 ad-hoc 签名，无需 Apple Developer ID 证书、provisioning profile 或公证密钥。首次启动若被 Gatekeeper 拦截，将应用拖到 Applications 并尝试启动后，按照 Apple 的说明在「系统设置 → 隐私与安全性」中允许打开。随后在系统设置中启用 OneClick 的 Finder 扩展。[Apple 安装说明](https://support.apple.com/en-gb/102445)

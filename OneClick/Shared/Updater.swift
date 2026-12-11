@@ -6,6 +6,7 @@
 //
 
 import Combine
+import CryptoKit
 import Foundation
 import SwiftUI
 
@@ -213,7 +214,6 @@ class UpdateManager: ObservableObject {
     /// 和「检查失败」，弹窗里那张绿色「Up to Date」卡片也因此永远走不到。
     @Published var isUpToDate = false
     @Published var isDownloading = false
-    @Published var downloadProgress: Double = 0
     @Published var showUpdateSheet = false
 
     /// 仓库星标数。nil 表示还没拿到——界面就不显示数字，不占位、不报错。
@@ -319,108 +319,78 @@ class UpdateManager: ObservableObject {
     
     // MARK: - 下载和安装方法
 
+    private var releasePublicKey: P256.Signing.PublicKey? {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "OneClickUpdatePublicKey") as? String,
+              let data = Data(base64Encoded: value) else { return nil }
+        return try? P256.Signing.PublicKey(derRepresentation: data)
+    }
+
+    func canInstallAutomatically(_ release: GitHubRelease) -> Bool {
+        isAppStoreBuild || (releasePublicKey != nil && release.assets.contains { $0.name == UpdateManifest.assetName })
+    }
+
     func downloadAndInstallUpdate() async {
         guard !isDownloading else { return }
-        print("start downloadAndInstallUpdate")
-
-        // App Store 构建：禁止自更新，引导用户去 Mac App Store
         guard !isAppStoreBuild else {
             showAppStoreUpdateAlert()
             return
         }
-
         guard let release = availableUpdate else {
             updateError = AppLocalization.localized("No update is available.")
-            print("没有可用的更新")
             return
         }
-        
-        // 查找 .app.zip 附件
-        guard let appZipAsset = release.assets.first(where: { $0.name.lowercased().hasSuffix(".app.zip") }) else {
+        guard let releasePublicKey, canInstallAutomatically(release) else {
+            updateError = UpdateManifest.Failure.unverified.localizedDescription
+            return
+        }
+        let archiveName = "OneClick-v\(release.version).app.zip"
+        guard release.assets.contains(where: { $0.name == archiveName }) else {
             updateError = AppLocalization.localized("No .app.zip application package was found.")
-            print("没有可用的更新")
             return
         }
-        
+
         isDownloading = true
-        downloadProgress = 0
         updateError = nil
         defer { isDownloading = false }
-        
+
         do {
-            // 1. 下载 ZIP 文件
-            let downloadedURL = try await downloadAsset(asset: appZipAsset)
-            defer { try? FileManager.default.removeItem(at: downloadedURL) }
-            
-            // 2. 解压到临时目录
-            let appURL = try await UpdateArchiveExtractor.extract(zipURL: downloadedURL)
-            defer { try? FileManager.default.removeItem(at: appURL.deletingLastPathComponent()) }
-            
-            // 3. 安装应用到应用程序目录
-            installedApplicationURL = try await installApplication(appURL: appURL)
-            
-            // 5. 提示用户安装完成
+            let manager = FileManager.default
+            let staging = manager.temporaryDirectory.appendingPathComponent("oneclick-download-\(UUID())", isDirectory: true)
+            try manager.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            defer { try? manager.removeItem(at: staging) }
+            let bundleIdentifier = Bundle.main.bundleIdentifier ?? SharedAppGroup.hostBundleIdentifier
+            let manifestURL = try await downloadAsset(UpdateManifest.assetName, tag: release.tagName, to: staging)
+            let handle = try FileHandle(forReadingFrom: manifestURL)
+            defer { try? handle.close() }
+            let envelope = try handle.read(upToCount: UpdateManifest.maximumSize + 1) ?? Data()
+            let manifest = try UpdateManifest.authenticate(envelope, using: releasePublicKey, version: release.version,
+                                                           bundleIdentifier: bundleIdentifier, asset: archiveName)
+            let archiveURL = try await downloadAsset(archiveName, tag: release.tagName, to: staging)
+            try await manifest.verifyPackage(at: archiveURL)
+
+            let appURL = try await UpdateArchiveExtractor.extract(zipURL: archiveURL)
+            defer { try? manager.removeItem(at: appURL.deletingLastPathComponent()) }
+            installedApplicationURL = try await UpdateInstaller.install(appURL, to: Bundle.main.bundleURL,
+                                                                      bundleIdentifier: bundleIdentifier, version: manifest.version)
             showInstallationCompleteAlert()
-            
         } catch {
             updateError = String(format: AppLocalization.localized("Installation failed: %@"), error.localizedDescription)
         }
-        
     }
 
-    func downloadAsset(asset: GitHubRelease.Asset) async throws -> URL {
-        print("start downloadAsset:\(asset.browserDownloadUrl)")
-        let tempDir = FileManager.default.temporaryDirectory
-        let downloadURL = tempDir.appendingPathComponent("oneclick-download-\(UUID()).app.zip")
-        
-        var request = URLRequest(url: URL(string: asset.browserDownloadUrl)!)
-        request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-        
-        let downloadFailedMessage = AppLocalization.localized("Download failed")
-        
-        // 使用 AsyncThrowingStream 来包装下载进度和结果
-        return try await withCheckedThrowingContinuation { continuation in
-            // Stream bytes and write to destination file
-            let session = URLSession(configuration: .default, delegate: nil, delegateQueue: nil)
-            let task = session.downloadTask(with: request) { tempURL, response, error in
-
-                print("start do")
-                if let error = error {
-                    print("downn error")
-                    continuation.resume(throwing: error)
-                    return
-                }
-
-                guard let tempURL = tempURL,
-                      let httpResponse = response as? HTTPURLResponse,
-                      httpResponse.statusCode == 200
-                else {
-                    continuation.resume(throwing: DownloadError.downloadFailed(downloadFailedMessage))
-                    print("downn error")
-                    return
-                }
-
-                do {
-                    // 移动文件到目标位置
-                    try? FileManager.default.removeItem(at: downloadURL)
-                    try FileManager.default.moveItem(at: tempURL, to: downloadURL)
-                    print("download url: \(downloadURL.path)")
-                    continuation.resume(returning: downloadURL)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-
-            task.resume()
+    private func downloadAsset(_ name: String, tag: String, to directory: URL) async throws -> URL {
+        // Build the HTTPS URL from our repository and the expected asset name.
+        guard tag.wholeMatch(of: /v[0-9]+\.[0-9]+\.[0-9]+/) != nil,
+              let url = URL(string: "https://github.com/\(owner)/\(repo)/releases/download/\(tag)/\(name)")
+        else { throw UpdateManifest.Failure.unverified }
+        let (temporary, response) = try await URLSession.shared.download(from: url)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        guard let response = response as? HTTPURLResponse, response.statusCode == 200, response.url?.scheme == "https" else {
+            throw DownloadError.downloadFailed(AppLocalization.localized("Download failed"))
         }
-    }
-
-    // MARK: - 安装应用到应用程序目录
-    private func installApplication(appURL: URL) async throws -> URL {
-        // Preserve the user's installation location, including ~/Applications.
-        let destination = Bundle.main.bundleURL
-        return try await UpdateInstaller.install(appURL, to: destination,
-                                                 bundleIdentifier: Bundle.main.bundleIdentifier ?? SharedAppGroup.hostBundleIdentifier)
+        let destination = directory.appendingPathComponent(name)
+        try FileManager.default.moveItem(at: temporary, to: destination)
+        return destination
     }
 
     // MARK: - App Store 更新引导

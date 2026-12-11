@@ -5,7 +5,7 @@ import Foundation
 /// rename. Copy/validation/rename failures always leave the old app in place.
 nonisolated enum UpdateInstaller {
     @concurrent
-    static func install(_ app: URL, to destination: URL, bundleIdentifier: String) async throws -> URL {
+    static func install(_ app: URL, to destination: URL, bundleIdentifier: String, version: String) async throws -> URL {
         try Task.checkCancellation()
         let fm = FileManager.default
         let staging = destination.deletingLastPathComponent()
@@ -14,7 +14,7 @@ nonisolated enum UpdateInstaller {
         defer { try? fm.removeItem(at: staging) }
         let prepared = staging.appendingPathComponent(destination.lastPathComponent)
         try fm.copyItem(at: app, to: prepared)
-        try validate(prepared, bundleIdentifier: bundleIdentifier)
+        try validate(prepared, bundleIdentifier: bundleIdentifier, version: version)
         try Task.checkCancellation()
 
         // RENAME_SWAP leaves the previous app in staging only after successful
@@ -27,11 +27,12 @@ nonisolated enum UpdateInstaller {
         return destination
     }
 
-    private static func validate(_ app: URL, bundleIdentifier: String) throws {
+    private static func validate(_ app: URL, bundleIdentifier: String, version: String) throws {
         let contents = app.appendingPathComponent("Contents")
         let data = try Data(contentsOf: contents.appendingPathComponent("Info.plist"))
         guard let info = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               info["CFBundleIdentifier"] as? String == bundleIdentifier,
+              info["CFBundleShortVersionString"] as? String == version,
               let executable = info["CFBundleExecutable"] as? String,
               !executable.isEmpty, !executable.contains("/"), executable != ".", executable != "..",
               FileManager.default.isExecutableFile(atPath: contents.appendingPathComponent("MacOS").appendingPathComponent(executable).path) else {
