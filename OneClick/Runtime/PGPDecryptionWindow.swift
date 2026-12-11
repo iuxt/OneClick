@@ -186,6 +186,13 @@ private struct PGPDecryptionFileDetails: View {
     }
 
     var body: some View {
+        let signaturesVerified = result.output != nil && !report.signatures.isEmpty
+            && report.signatures.allSatisfy { $0.status == "valid" }
+
+        if signaturesVerified {
+            signatureVerifiedNotice
+        }
+
         if let output = result.output {
             Label(output.lastPathComponent, systemImage: "checkmark.circle")
                 .help(output.path)
@@ -210,12 +217,14 @@ private struct PGPDecryptionFileDetails: View {
                     if let identity = signature.identity { Text(identity).textSelection(.enabled) }
                     Text(signature.fingerprint ?? signature.keyID)
                         .font(.caption.monospaced()).textSelection(.enabled)
-                    if signature.status == "valid" {
-                        Label(AppLocalization.localized(signature.statusKey), systemImage: "checkmark.circle.fill")
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(.green)
-                    } else {
-                        Text(appLocalized: signature.statusKey).font(.callout).foregroundStyle(.secondary)
+                    if !signaturesVerified {
+                        if signature.status == "valid" {
+                            Label(AppLocalization.localized("Signature verification passed"), systemImage: "checkmark.circle.fill")
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(.green)
+                        } else {
+                            Text(appLocalized: signature.statusKey).font(.callout).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -229,6 +238,26 @@ private struct PGPDecryptionFileDetails: View {
                     .textSelection(.enabled)
                     .padding(.top, 4)
             }
+        }
+    }
+
+    private var signatureVerifiedNotice: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.title3)
+                .foregroundStyle(.green)
+                .accessibilityHidden(true)
+            Text(appLocalized: "Signature verification passed")
+                .font(.headline)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.green.opacity(0.12), in: .rect(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(.green.opacity(0.28))
+                .allowsHitTesting(false)
         }
     }
 

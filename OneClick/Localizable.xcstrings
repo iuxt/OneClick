@@ -21619,6 +21619,41 @@
       }
     }
   },
+  "Signature verification passed": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Signature verification passed"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "签名验证通过"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "署名の検証に成功しました"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Verificación de firma correcta"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Vérification de la signature réussie"
+        }
+      }
+    }
+  },
   "Signature matches the key": {
     "extractionState": "manual",
     "localizations": {
