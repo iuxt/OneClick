@@ -244,6 +244,11 @@ as_installer mv "$STAGING_DIR/OneClick.app" "$TARGET_APP"
 # 更新已安装版本的文件关联登记。
 "$LSREGISTER" -f "$TARGET_APP"
 
+# 清理此前由当前项目登记的 Xcode 构建副本。
+if ! python3 "$ROOT_DIR/scripts/clean-extension-records.py" --keep-installed "$TARGET_APP"; then
+    printf '提示：部分旧构建的 Finder 扩展登记可能仍在，请按 docs/oneclick-extension-records.md 检查。\n' >&2
+fi
+
 # 注册新路径，保留用户在系统设置中选择的扩展开关状态。
 TARGET_EXTENSION="$TARGET_APP/Contents/PlugIns/FinderSyncExt.appex"
 if ! pluginkit -a "$TARGET_EXTENSION"; then

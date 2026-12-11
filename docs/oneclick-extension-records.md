@@ -91,4 +91,4 @@ old_app="$HOME/路径/旧构建/OneClick.app"
 "$ONECLICK_LSREGISTER" -f "$old_app"
 ```
 
-通过 [build.sh](../build.sh) 安装时，脚本会在登记安装后的 OneClick 后撤销构建副本的登记。[发布打包脚本](../scripts/build.py) 也会在退出前撤销它生成的构建副本和扩展的登记。直接用 Xcode 在新目录构建、打开旧副本或重新挂载安装镜像，仍可能增加条目。
+通过 [build.sh](../build.sh) 安装时，脚本会撤销本次临时构建的登记，也会根据 DerivedData 中的项目信息撤销从当前源码目录构建的旧副本登记。旧副本仍保留在磁盘上。[发布打包脚本](../scripts/build.py) 也会在退出前撤销它生成的构建副本和扩展的登记。直接用 Xcode 在新目录构建、打开旧副本或重新挂载安装镜像，仍可能增加条目。
