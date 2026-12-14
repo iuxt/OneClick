@@ -26,7 +26,7 @@ struct SettingsWindow: Scene {
         }
         .commandsRemoved()
         .windowResizability(.contentSize)
-        .defaultSize(width: 1020, height: 720)
+        .defaultSize(width: 960, height: 700)
         .windowToolbarStyle(.unifiedCompact)
         // 压缩包打开事件由 AppDelegate 交给 ArchiveBrowserPresenter 处理。
         // 禁止 SwiftUI 同时为文件打开事件创建主窗口；启动抑制不覆盖这条路径。

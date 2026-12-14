@@ -60,10 +60,10 @@ struct SettingsRow<Content: View>: View {
 
     var body: some View {
         HStack(spacing: 12, content: content)
-            .frame(minHeight: 34)
+            .frame(minHeight: 32)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
     }
 }
 
@@ -211,7 +211,7 @@ struct SettingsCollection<Item: Identifiable, Actions: View, Row: View>: View wh
     var body: some View {
         SettingsSection(
             title: title,
-            footer: reordering && canReorder ? "Drag rows or use the arrows to change the order." : nil
+            footer: reordering && canReorder ? "Drag the handles or use the arrows to reorder items." : nil
         ) {
             HStack(spacing: 8) {
                 if canReorder {

@@ -33,13 +33,23 @@ struct ArchiveSettingsTabView: View {
                         }
                 }
             }
-            ActionSettingsList(archives: true) { EmptyView() }
+            ActionSettingsList(archives: true) {
+                Button(AppLocalization.localized("Restore Defaults")) { confirmingReset = true }
+            }
+            .alert(Text(appLocalized: "Restore the default archive menu?"), isPresented: $confirmingReset) {
+                Button(AppLocalization.localized("Cancel"), role: .cancel) {}
+                Button(AppLocalization.localized("Restore Defaults"), role: .destructive) {
+                    appState.foldArchivesMenu = false
+                    appState.resetActionItems(archives: true)
+                }
+            } message: {
+                Text(appLocalized: "This restores the default menu items, their order and the expanded menu layout.")
+            }
         case .associations:
             FileAssociationSettingsView(
                 title: "Archive Formats",
                 footer: "Choose formats to open with OneClick by default. Double-clicking an associated archive opens the file browser and preview window.",
-                formats: FileAssociationFormat.archives,
-                initiallySelected: ["ZIP", "7Z", "RAR"]
+                formats: FileAssociationFormat.archives
             )
         }
     }
@@ -96,8 +106,8 @@ struct ArchiveSettingsTabView: View {
                 }
             }
 
-            Button(AppLocalization.localized("Reset Archive Settings…")) { confirmingReset = true }
-                .alert(Text(appLocalized: "Restore Archive Defaults?"), isPresented: $confirmingReset) {
+            Button(AppLocalization.localized("Reset Compression Settings…")) { confirmingReset = true }
+                .alert(Text(appLocalized: "Restore compression defaults?"), isPresented: $confirmingReset) {
                     Button(AppLocalization.localized("Cancel"), role: .cancel) {}
                     Button(AppLocalization.localized("Reset"), role: .destructive) {
                         format = .zip
@@ -105,11 +115,9 @@ struct ArchiveSettingsTabView: View {
                         threadCount = 0
                         excludeFiles = false
                         exclusionList = ArchiveCompressionSettings.defaultExclusionList
-                        appState.foldArchivesMenu = false
-                        appState.resetActionItems(archives: true)
                     }
                 } message: {
-                    Text(appLocalized: "Resets compression options, exclusion rules and archive menu settings. File associations are kept.")
+                    Text(appLocalized: "Only compression options and exclusion rules will be reset.")
                 }
         }
     }

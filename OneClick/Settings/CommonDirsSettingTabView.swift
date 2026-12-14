@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct CommonDirsSettingTabView: View {
     @EnvironmentObject private var appState: AppState
+    @Binding var removal: SettingsRemoval?
     @State private var choosingFolder = false
     @State private var folderError: String?
 
@@ -39,8 +40,16 @@ struct CommonDirsSettingTabView: View {
             Spacer(minLength: 8)
             if !reordering {
                 SettingsIconButton(title: "Remove Folder", symbol: "trash", subject: folder.displayName) {
-                    appState.cdirs.removeAll { $0.id == folder.id }
+                    guard let index = appState.cdirs.firstIndex(where: { $0.id == folder.id }) else { return }
+                    appState.cdirs.remove(at: index)
                     appState.sync()
+                    removal = SettingsRemoval(name: folder.displayName) { [appState] in
+                        guard !appState.cdirs.contains(where: {
+                            $0.id == folder.id || $0.url.standardizedFileURL == folder.url.standardizedFileURL
+                        }) else { return }
+                        appState.cdirs.insert(folder, at: min(index, appState.cdirs.count))
+                        appState.sync()
+                    }
                 }
             }
         }
@@ -52,6 +61,7 @@ struct CommonDirsSettingTabView: View {
                     folderError = AppLocalization.localized("This folder has already been added.")
                     return
                 }
+                removal = nil
                 appState.cdirs.append(CommonDir(
                     id: UUID().uuidString, name: folderURL.lastPathComponent, url: folderURL, icon: iconForDirectory(url: folderURL)
                 ))

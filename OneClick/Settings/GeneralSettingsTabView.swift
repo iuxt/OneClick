@@ -35,7 +35,7 @@ struct GeneralSettingsTabView: View {
         Group {
             switch section {
             case .startup:
-                SettingsSection {
+                SettingsSection(footer: "If you hide the menu bar icon, open OneClick again to access settings.") {
                     SettingsRow {
                         LaunchAtLogin.Toggle { Text(appLocalized: "Launch at login") }
                     }

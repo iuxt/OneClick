@@ -40,7 +40,9 @@ struct ActionSettingsList<Actions: View>: View {
             move: { appState.moveActions(from: $0, to: $1, archives: archives) },
             actions: actions
         ) { item, reordering in
-            SettingsItemLabel(title: item.displayName) {
+            let warning = item.id == RCAction.deleteDirect.id
+                ? AppLocalization.localized("Permanently deletes items without moving them to Trash.") : nil
+            SettingsItemLabel(title: item.displayName, detail: warning) {
                 Image(systemName: item.icon).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)

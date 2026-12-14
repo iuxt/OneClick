@@ -246,7 +246,7 @@ extension RCAction {
     static let pgpEncrypt = RCAction(id: pgpEncryptID, name: "Sign/Encrypt with PGP…", idx: 19, icon: "lock.doc")
 
     static let all: [RCAction] = [
-        .copyPath, .deleteDirect, .airdrop, .hideFileDir, .unhideFileDir, .checksum,
+        .copyPath, .deleteDirect, .hideFileDir, .unhideFileDir, .airdrop, .checksum,
         .compressZip, .compressSevenZip, .compressTarGzip, .extract, .compress,
         .compressZipSeparately, .compressSevenZipSeparately,
         .compressZipAndDelete, .compressSevenZipAndDelete,

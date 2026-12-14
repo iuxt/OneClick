@@ -6,6 +6,13 @@ import Testing
 
 @MainActor
 struct SettingsNavigationTests {
+    @Test func settingsPagesHaveDistinctLocalizedTitlesAndScopedFinderNotices() {
+        let titles = Tabs.allCases.map { AppLocalization.localized($0.titleKey) }
+        #expect(Set(titles).count == Tabs.allCases.count)
+        #expect(Set(Tabs.allCases.filter(\.showsFinderNotice)) ==
+                [.actions, .apps, .newFile, .cdirs, .archiveMenu, .pgpPreferences])
+    }
+
     @Test func settingsTabsAreGroupedByFeatureModule() {
         let groupedTabs = SettingsModule.allCases.flatMap(\.tabs)
 

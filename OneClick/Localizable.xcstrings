@@ -1,6 +1,566 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+  "Common Actions": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Common Actions"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "常用操作"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "よく使う操作"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Acciones comunes"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Actions courantes"
+        }
+      }
+    }
+  },
+  "Open With": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Open With"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "打开方式"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "このアプリで開く"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Abrir con"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ouvrir avec"
+        }
+      }
+    }
+  },
+  "Archive Menu": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Archive Menu"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "压缩菜单"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "圧縮・展開メニュー"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Menú de compresión"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Menu de compression"
+        }
+      }
+    }
+  },
+  "Archive Associations": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Archive Associations"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "压缩包关联"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "アーカイブの関連付け"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Asociación de archivos"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Archives associées"
+        }
+      }
+    }
+  },
+  "Signing & Encryption": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Signing & Encryption"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "签名与加密"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "署名と暗号化"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Firma y cifrado"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Signature et chiffrement"
+        }
+      }
+    }
+  },
+  "PGP File Associations": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "PGP File Associations"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "PGP 文件关联"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "PGP ファイルの関連付け"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Asociaciones PGP"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Fichiers PGP associés"
+        }
+      }
+    }
+  },
+  "Undo": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Undo"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "撤销"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "取り消す"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Deshacer"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Annuler"
+        }
+      }
+    }
+  },
+  "Removed “%@”": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Removed “%@”"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "已移除“%@”"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "「%@」を削除しました"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Se ha eliminado «%@»"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "« %@ » a été retiré"
+        }
+      }
+    }
+  },
+  "Enable Automatic Switching": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Enable Automatic Switching"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "开启自动切换"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "自動切り替えを有効にする"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Activar cambio automático"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Activer le changement automatique"
+        }
+      }
+    }
+  },
+  "Set as Default": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Set as Default"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "设为默认打开方式"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "デフォルトに設定"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Usar por omisión"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Définir par défaut"
+        }
+      }
+    }
+  },
+  "To change the default app, select a file in Finder, open Get Info and choose Open With → Change All.": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "To change the default app, select a file in Finder, open Get Info and choose Open With → Change All."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "如需更换默认应用，请在访达中选中文件，按 ⌘I，在“打开方式”中选择其他应用，然后点“全部更改”。"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "デフォルトを変更するには、Finder でファイルを選択し、⌘I を押して「このアプリケーションで開く」で別のアプリを選び、「すべてを変更」をクリックします。"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Para cambiar la app predeterminada, selecciona un archivo en Finder, pulsa ⌘I, elige otra app en «Abrir con» y haz clic en «Cambiar todo»."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Pour changer d’app par défaut, sélectionnez un fichier dans le Finder, appuyez sur ⌘I, choisissez une autre app sous « Ouvrir avec » et cliquez sur « Tout modifier »."
+        }
+      }
+    }
+  },
+  "If you hide the menu bar icon, open OneClick again to access settings.": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "If you hide the menu bar icon, open OneClick again to access settings."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "隐藏菜单栏图标后，重新打开 OneClick 即可进入设置。"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "メニューバーのアイコンを隠した場合は、OneClick を再度開くと設定が表示されます。"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Si ocultas el icono de la barra de menús, vuelve a abrir OneClick para acceder a los ajustes."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Si vous masquez l’icône de la barre des menus, rouvrez OneClick pour accéder aux réglages."
+        }
+      }
+    }
+  },
+  "Permanently deletes items without moving them to Trash.": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Permanently deletes items without moving them to Trash."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "永久删除所选项目，不移到废纸篓。"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "ゴミ箱に移動せずに項目を完全に削除します。"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Elimina los elementos de forma permanente sin enviarlos a la papelera."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Supprime définitivement les éléments sans les placer dans la corbeille."
+        }
+      }
+    }
+  },
+  "No apps visible in the context menu": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "No apps visible in the context menu"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "右键菜单中没有可显示的应用"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "メニューに表示するアプリがありません"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "No hay apps visibles en el menú contextual"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Aucune app visible dans le menu contextuel"
+        }
+      }
+    }
+  },
+  "Restore the default archive menu?": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Restore the default archive menu?"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "恢复默认压缩菜单？"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "圧縮・展開メニューを初期設定に戻しますか？"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "¿Restaurar el menú de compresión predeterminado?"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Rétablir le menu de compression par défaut ?"
+        }
+      }
+    }
+  },
+  "This restores the default menu items, their order and the expanded menu layout.": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "This restores the default menu items, their order and the expanded menu layout."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "将恢复菜单项目的默认启用状态和顺序，并展开压缩菜单。"
+        }
+      },
+      "ja": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "メニュー項目の有効状態と順序を初期設定に戻し、メニューを展開します。"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Se restaurarán las opciones de menú predeterminadas y su orden, y se desplegará el menú."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Les éléments du menu et leur ordre seront rétablis par défaut et le menu sera déplié."
+        }
+      }
+    }
+  },
   "Resize Preview": {
     "extractionState": "manual",
     "localizations": {
@@ -701,37 +1261,37 @@
       }
     }
   },
-  "Drag rows or use the arrows to change the order.": {
+  "Drag the handles or use the arrows to reorder items.": {
     "extractionState": "manual",
     "localizations": {
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Drag rows or use the arrows to change the order."
+          "value": "Drag the handles or use the arrows to reorder items."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "拖动项目或使用箭头调整顺序。"
+          "value": "拖动左侧手柄或点击上下箭头调整顺序。"
         }
       },
       "ja": {
         "stringUnit": {
           "state": "translated",
-          "value": "行をドラッグするか、矢印で並べ替えます。"
+          "value": "左のハンドルをドラッグするか、矢印を使って順序を変更します。"
         }
       },
       "es": {
         "stringUnit": {
           "state": "translated",
-          "value": "Arrastra las filas o usa las flechas para cambiar el orden."
+          "value": "Arrastra los tiradores o usa las flechas para cambiar el orden."
         }
       },
       "fr": {
         "stringUnit": {
           "state": "translated",
-          "value": "Faites glisser les lignes ou utilisez les flèches pour modifier l’ordre."
+          "value": "Faites glisser les poignées ou utilisez les flèches pour modifier l’ordre."
         }
       }
     }
@@ -3908,107 +4468,107 @@
       }
     }
   },
-  "Reset Archive Settings…": {
+  "Reset Compression Settings…": {
     "extractionState": "manual",
     "localizations": {
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Reset Archive Settings…"
+          "value": "Reset Compression Settings…"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "重置压缩解压设置…"
+          "value": "重置压缩设置…"
         }
       },
       "ja": {
         "stringUnit": {
           "state": "translated",
-          "value": "アーカイブ設定をリセット…"
+          "value": "圧縮設定をリセット…"
         }
       },
       "es": {
         "stringUnit": {
           "state": "translated",
-          "value": "Restablecer ajustes de archivos comprimidos…"
+          "value": "Restablecer ajustes de compresión…"
         }
       },
       "fr": {
         "stringUnit": {
           "state": "translated",
-          "value": "Réinitialiser les réglages d’archives…"
+          "value": "Réinitialiser les réglages de compression…"
         }
       }
     }
   },
-  "Restore Archive Defaults?": {
+  "Restore compression defaults?": {
     "extractionState": "manual",
     "localizations": {
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Restore Archive Defaults?"
+          "value": "Restore compression defaults?"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "重置压缩解压设置？"
+          "value": "重置压缩设置？"
         }
       },
       "ja": {
         "stringUnit": {
           "state": "translated",
-          "value": "アーカイブ設定をリセットしますか？"
+          "value": "圧縮設定をリセットしますか？"
         }
       },
       "es": {
         "stringUnit": {
           "state": "translated",
-          "value": "¿Restablecer los ajustes de archivos comprimidos?"
+          "value": "¿Restablecer los ajustes de compresión?"
         }
       },
       "fr": {
         "stringUnit": {
           "state": "translated",
-          "value": "Réinitialiser les réglages d’archives ?"
+          "value": "Réinitialiser les réglages de compression ?"
         }
       }
     }
   },
-  "Resets compression options, exclusion rules and archive menu settings. File associations are kept.": {
+  "Only compression options and exclusion rules will be reset.": {
     "extractionState": "manual",
     "localizations": {
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Resets compression options, exclusion rules and archive menu settings. File associations are kept."
+          "value": "Only compression options and exclusion rules will be reset."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "重置压缩选项、排除规则和压缩解压菜单设置。保留文件关联。"
+          "value": "仅重置压缩选项和排除规则，保留菜单设置和文件关联。"
         }
       },
       "ja": {
         "stringUnit": {
           "state": "translated",
-          "value": "圧縮オプション、除外ルール、アーカイブメニューの設定をリセットします。ファイルの関連付けは維持されます。"
+          "value": "圧縮オプションと除外ルールのみをリセットします。"
         }
       },
       "es": {
         "stringUnit": {
           "state": "translated",
-          "value": "Restablece las opciones de compresión, las reglas de exclusión y los ajustes del menú de archivos comprimidos. Se conservan las asociaciones de archivos."
+          "value": "Solo se restablecerán las opciones de compresión y las reglas de exclusión."
         }
       },
       "fr": {
         "stringUnit": {
           "state": "translated",
-          "value": "Réinitialise les options de compression, les règles d’exclusion et les réglages du menu d’archives. Les associations de fichiers sont conservées."
+          "value": "Seules les options de compression et les règles d’exclusion seront réinitialisées."
         }
       }
     }
@@ -11921,7 +12481,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "折叠动作菜单"
+            "value" : "折叠操作菜单"
           }
         }
       }
@@ -20284,7 +20844,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "钥匙环目录"
+            "value": "密钥环目录"
           }
         }
       }

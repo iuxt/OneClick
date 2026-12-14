@@ -10,14 +10,14 @@ import SwiftUI
 
 enum Tabs: String, CaseIterable, Identifiable {
     case general = "Startup & Menu Bar"
-    case permissions = "Permissions"
+    case permissions = "Finder Extension"
     case management = "Settings Management"
-    case apps = "Apps"
-    case actions = "Actions"
+    case apps = "Open With"
+    case actions = "Common Actions"
     case archives = "Compression"
-    case archiveMenu = "Context Menu"
-    case archiveAssociations = "File Associations"
-    case pgpPreferences = "PGP Preferences"
+    case archiveMenu = "Archive Menu"
+    case archiveAssociations = "Archive Associations"
+    case pgpPreferences = "Signing & Encryption"
     case pgpKeys = "Key Management"
     case pgpAssociations = "PGP File Associations"
     case inputMethods = "Switching Preferences"
@@ -27,7 +27,14 @@ enum Tabs: String, CaseIterable, Identifiable {
     case about = "About"
 
     var id: String { rawValue }
-    var titleKey: String { self == .pgpAssociations ? "File Associations" : rawValue }
+    var titleKey: String { rawValue }
+
+    var showsFinderNotice: Bool {
+        switch self {
+        case .actions, .apps, .newFile, .cdirs, .archiveMenu, .pgpPreferences: true
+        default: false
+        }
+    }
 
     var icon: String {
         switch self {
@@ -99,18 +106,29 @@ enum SettingsModule: String, CaseIterable, Identifiable {
     var defaultTab: Tabs { tabs[0] }
 }
 
+struct SettingsRemoval: Identifiable {
+    let id = UUID()
+    let name: String
+    let undo: () -> Void
+}
+
 @available(macOS 27, *)
 struct SettingsView: View {
-    @State private var selectedTab: Tabs = .actions
+    @State private var selectedTab: Tabs
+    @State private var removal: SettingsRemoval?
     @State private var finderExtensionStatus: FinderExtensionStatus = .unknown
     @EnvironmentObject private var appState: AppState
+
+    init(initialTab: Tabs = .actions) {
+        _selectedTab = State(initialValue: initialTab)
+    }
 
     @ViewBuilder private func page(for tab: Tabs) -> some View {
         switch tab {
         case .inputMethods:
-            InputMethodSettingsView(section: .preferences)
+            InputMethodSettingsView(section: .preferences, removal: $removal)
         case .inputRules:
-            InputMethodSettingsView(section: .applicationRules)
+            InputMethodSettingsView(section: .applicationRules, removal: $removal)
         case .general:
             GeneralSettingsTabView(section: .startup)
         case .permissions:
@@ -135,13 +153,12 @@ struct SettingsView: View {
             FileAssociationSettingsView(
                 title: "PGP Formats",
                 footer: "Double-click an associated file in Finder to open the decryption window.",
-                formats: FileAssociationFormat.pgp,
-                initiallySelected: Set(FileAssociationFormat.pgp.map(\.id))
+                formats: FileAssociationFormat.pgp
             )
         case .newFile:
             NewFileSettingsTabView()
         case .cdirs:
-            CommonDirsSettingTabView()
+            CommonDirsSettingTabView(removal: $removal)
         case .about:
             AboutSettingsTabView()
         }
@@ -149,34 +166,54 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: 236)
+            sidebar.frame(width: 216)
             Divider()
             VStack(spacing: 0) {
                 pageHeader
                 Divider()
-                if finderExtensionStatus == .disabled && selectedTab != .permissions {
+                if finderExtensionStatus == .disabled && selectedTab.showsFinderNotice {
                     finderExtensionNotice
                 }
                 SettingsPageStack(selection: selectedTab) { tab in
                     if tab == .pgpKeys {
                         page(for: tab)
-                        .padding(.horizontal, 28)
-                        .padding(.top, 22)
-                        .padding(.bottom, 28)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 18)
+                            .padding(.bottom, 24)
                     } else {
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 24) {
+                            VStack(alignment: .leading, spacing: 20) {
                                 page(for: tab)
                             }
                             .frame(maxWidth: 780, alignment: .leading)
-                            .padding(.horizontal, 28)
-                            .padding(.top, 22)
-                            .padding(.bottom, 28)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 18)
+                            .padding(.bottom, 24)
                             .frame(maxWidth: .infinity)
                         }
                     }
                 }
                 .background(.primary.opacity(0.025))
+                if let removal {
+                    Divider()
+                    HStack {
+                        Text(String(format: AppLocalization.localized("Removed “%@”"), removal.name))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Button(AppLocalization.localized("Undo"), systemImage: "arrow.uturn.backward") {
+                            self.removal = nil
+                            removal.undo()
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 10)
+                    .task(id: removal.id) {
+                        do { try await Task.sleep(for: .seconds(8)) }
+                        catch { return }
+                        if self.removal?.id == removal.id { self.removal = nil }
+                    }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .windowBackgroundColor))
@@ -185,6 +222,7 @@ struct SettingsView: View {
             .pickerStyle(.menu)
             .labeledContentStyle(SettingsValueStyle())
         }
+        .onChange(of: selectedTab) { removal = nil }
         // The switch can change while this window is visible behind System Settings.
         .task {
             while !Task.isCancelled {
@@ -227,7 +265,7 @@ struct SettingsView: View {
         .padding(12)
         .background(.orange.opacity(0.09), in: .rect(cornerRadius: 8))
         .frame(maxWidth: 780)
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 24)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
     }
@@ -247,23 +285,23 @@ struct SettingsView: View {
             .padding(.vertical, 12)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     ForEach(SettingsModule.allCases) { module in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(appLocalized: module.titleKey)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .padding(.leading, 9)
-                                .padding(.bottom, 4)
+                                .padding(.bottom, 2)
                                 .accessibilityAddTraits(.isHeader)
 
                             ForEach(module.tabs) { tab in
-                                SettingsNavigationButton(isSelected: selectedTab == tab) {
+                                SettingsNavigationButton(isSelected: selectedTab == tab, color: module.color) {
                                     selectedTab = tab
                                 } label: {
                                     HStack(spacing: 9) {
                                         Image(systemName: tab.icon)
-                                            .foregroundStyle(selectedTab == tab ? Color.accentColor : module.color)
+                                            .foregroundStyle(module.color)
                                             .frame(width: 18)
                                             .accessibilityHidden(true)
                                         Text(appLocalized: tab.titleKey)
@@ -271,7 +309,7 @@ struct SettingsView: View {
                                         Spacer(minLength: 0)
                                     }
                                     .padding(.horizontal, 9)
-                                    .padding(.vertical, 6)
+                                    .padding(.vertical, 5)
                                 }
                             }
                         }
@@ -287,20 +325,21 @@ struct SettingsView: View {
 
     private var pageHeader: some View {
         HStack(spacing: 13) {
-            OneClickHeaderIcon(symbol: selectedTab.icon, color: selectedTab.module.color)
+            OneClickHeaderIcon(symbol: selectedTab.icon, color: selectedTab.module.color, size: 36)
             Text(appLocalized: selectedTab.titleKey)
-                .font(.system(size: 24, weight: .semibold))
+                .font(.system(size: 22, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
         }
         .frame(maxWidth: 780, alignment: .leading)
-        .padding(.horizontal, 28)
-        .padding(.vertical, 16)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 13)
         .frame(maxWidth: .infinity)
     }
 }
 
 private struct SettingsNavigationButton<Label: View>: View {
     let isSelected: Bool
+    let color: Color
     let action: () -> Void
     @ViewBuilder var label: () -> Label
     @State private var isHovering = false
@@ -312,10 +351,10 @@ private struct SettingsNavigationButton<Label: View>: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+        .foregroundStyle(.primary)
         .background {
             RoundedRectangle(cornerRadius: 8)
-                .fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(isHovering ? 0.05 : 0))
+                .fill(isSelected ? color.opacity(0.16) : Color.primary.opacity(isHovering ? 0.05 : 0))
         }
         .contentShape(.rect)
         .onHover { isHovering = $0 }
@@ -326,5 +365,5 @@ private struct SettingsNavigationButton<Label: View>: View {
 #Preview {
     SettingsView()
         .environmentObject(AppState.shared)
-        .frame(width: 1020, height: 720)
+        .frame(width: 960, height: 700)
 }

@@ -1,7 +1,9 @@
 # Automatic input method switching
 
-Open **Toolbox → Input Method Switching**, enable **Automatically switch input
-methods**, then add an application and select an enabled macOS input source.
+Open **Settings → Input Method Switching → Application Rules**, add an
+application and select an enabled macOS input source. If automatic switching is
+off, click **Enable Automatic Switching** to activate your rules. You can undo
+the most recent removal for eight seconds while staying on this page.
 Rules use the application's bundle identifier and survive moving the app.
 
 Priority is an explicit application rule, a remembered input source (when

@@ -33,9 +33,10 @@ the window displays the deletion error.
 For `.zip.001` and `.7z.001`, successful deletion removes the complete set of
 volumes reported by the archive reader. Orphaned numbered files outside that set
 are left alone; changed volumes stop deletion.
-These actions can be toggled and reordered in Settings → Compression & Extraction,
-which also provides default format and compression level settings, a compression
-CPU thread limit, an exclusion list, and an independent menu-collapse switch.
+In Settings → Archive Tools → Archive Menu, choose which actions appear, reorder
+them, or collapse them into a submenu. Restore Defaults resets these choices
+and expands the menu. The separate Compression page resets only compression
+options and exclusion rules. Both resets preserve file associations.
 The direct ZIP/7Z/TAR.GZ compression shortcuts remain available there. Password
 protection is configured through **Compress…**. Existing enabled/disabled choices
 are preserved when the new Compress… action is added.
@@ -52,7 +53,7 @@ Cancelling authorization never produces a partially selected compression archive
 
 ## Compression exclusions and CPU threads
 
-In Settings → Compression & Extraction, enable **Exclude matching files** and
+In Settings → Archive Tools → Compression, enable **Exclude matching files** and
 edit the **Exclusion List**, one file or folder name pattern per line. Patterns
 such as `.DS_Store`, `node_modules` and `*.tmp` apply at every folder level,
 including explicitly selected items. Matching folders and their contents are
@@ -139,7 +140,7 @@ changing the archive. The browser shows activity followed by success or error
 details. Encrypted archives prompt for a password and retry verification after
 unlocking. Closing the browser cancels verification; refreshing clears its result.
 
-Under **File Associations**, select ZIP, 7Z, RAR, TAR or TGZ and click
+Under **Archive Associations**, select any unassociated formats and click
 **Associate Selected Formats**. macOS may request consent. Launching OneClick
 does not change default handlers. Double-clicking an associated file opens its
 browser, including when OneClick was not running. Current associations and errors

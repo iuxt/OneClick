@@ -54,7 +54,32 @@ struct ConfigServiceSaveTests {
         state.resetActionItems(archives: false)
         state.refresh()
         #expect(state.actions.filter { $0.id == pgpID }.count == 1)
+        #expect(state.actions.firstIndex { $0.id == pgpID } == 1)
         #expect(state.getActionItem(rid: pgpID)?.enabled == false)
+        #expect(state.actionItems(archives: false).map(\.id) ==
+                RCAction.all.filter { !$0.isArchive && $0.id != pgpID }.map(\.id))
+    }
+
+    @Test func categoryResetPreservesOtherMenuPositionsAndVisibility() throws {
+        let (service, _) = try makeService()
+        var snapshot = payload
+        snapshot.actions = RCAction.all
+        try service.save(snapshot)
+        let state = AppState(configService: service)
+        let original = state.actions.map(\.id)
+        state.setActionItemEnabled(rid: RCAction.copyPath.id, enabled: false)
+        state.moveActions(from: [0], to: 3, archives: true)
+        state.setActionItemEnabled(rid: RCAction.compressZip.id, enabled: false)
+        state.resetActionItems(archives: true)
+        state.refresh()
+        #expect(state.actions.map(\.id) == original)
+        #expect(state.getActionItem(rid: RCAction.copyPath.id)?.enabled == false)
+        #expect(state.getActionItem(rid: RCAction.compressZip.id)?.enabled == true)
+
+        state.resetActionItems(archives: false)
+        state.refresh()
+        #expect(state.actions.map(\.id) == original)
+        #expect(state.getActionItem(rid: RCAction.copyPath.id)?.enabled == true)
     }
 
     @Test func aSingleChangePreservesUnchangedRecordsAndNoOpSave() throws {

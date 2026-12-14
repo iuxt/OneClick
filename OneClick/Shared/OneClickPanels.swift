@@ -18,13 +18,14 @@ struct OneClickPanel<Content: View>: View {
 struct OneClickHeaderIcon: View {
     let symbol: String
     let color: Color
+    var size: CGFloat = 42
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 19, weight: .medium))
+            .font(.system(size: size * 0.46, weight: .medium))
             .foregroundStyle(color)
-            .frame(width: 42, height: 42)
-            .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 11))
+            .frame(width: size, height: size)
+            .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: size / 4))
             .accessibilityHidden(true)
     }
 }

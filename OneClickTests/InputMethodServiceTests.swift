@@ -13,6 +13,20 @@ private final class FakeInputMethods: InputMethodProviding {
 
 @MainActor
 struct InputMethodServiceTests {
+    @Test func restoringARuleKeepsNameOrderAndOneEntryPerApp() {
+        var config = InputMethodConfiguration()
+        let editor = InputMethodRule(bundleID: "edit", name: "Editor", sourceID: "english")
+        config.setRule(editor)
+        config.setRule(InputMethodRule(bundleID: "chat", name: "Chat", sourceID: "chinese"))
+        config.setRule(InputMethodRule(bundleID: "edit", name: "Editor", sourceID: "chinese"))
+        #expect(config.rules.map(\.id) == ["chat", "edit"])
+        #expect(config.target(for: "edit") == "chinese")
+        config.rules.removeAll { $0.id == editor.id }
+        config.setRule(editor)
+        #expect(config.rules.last == editor)
+        #expect(!config.enabled)
+    }
+
     @Test func rulePriorityAndFallback() {
         var config = InputMethodConfiguration(enabled: true, defaultSourceID: "english", remember: true,
                                             rules: [InputMethodRule(bundleID: "editor", name: "Editor", sourceID: "chinese")],

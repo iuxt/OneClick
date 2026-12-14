@@ -22,6 +22,12 @@ nonisolated struct InputMethodConfiguration: Codable, Equatable, Sendable {
     var rules: [InputMethodRule] = []
     var rememberedSources: [String: String] = [:]
 
+    mutating func setRule(_ rule: InputMethodRule) {
+        rules.removeAll { $0.id == rule.id }
+        rules.append(rule)
+        rules.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
     func target(for bundleID: String) -> String? {
         if let rule = rules.first(where: { $0.bundleID == bundleID }) { return rule.sourceID }
         if remember, let source = rememberedSources[bundleID] { return source }
@@ -180,11 +186,7 @@ final class InputMethodService: ObservableObject {
             return
         }
         let name = FileManager.default.displayName(atPath: appURL.path)
-        update {
-            $0.rules.removeAll { $0.bundleID == id }
-            $0.rules.append(InputMethodRule(bundleID: id, name: name, sourceID: sourceID))
-            $0.rules.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        }
+        update { $0.setRule(InputMethodRule(bundleID: id, name: name, sourceID: sourceID)) }
     }
 
     private func sourceChanged() {

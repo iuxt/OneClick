@@ -208,9 +208,15 @@ class AppState: ObservableObject, ActionStateProviding {
     }
 
     @MainActor func resetActionItems(archives: Bool) {
-        actions.removeAll { isActionInList($0, archives: archives) }
-        actions.append(contentsOf: RCAction.all.filter { isActionInList($0, archives: archives) })
-        for index in actions.indices { actions[index].idx = index }
+        // Replace this category in place. Finder displays PGP among regular actions,
+        // even though its switch lives on a separate settings page.
+        var defaults = RCAction.all.filter { isActionInList($0, archives: archives) }.makeIterator()
+        var restored = actions.compactMap { action in
+            isActionInList(action, archives: archives) ? defaults.next() : action
+        }
+        // Older configurations may be missing some built-in actions.
+        while let action = defaults.next() { restored.append(action) }
+        actions = restored
         persist()
     }
 

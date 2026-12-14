@@ -9,6 +9,7 @@ enum InputMethodSettingsSection {
 @available(macOS 27, *)
 struct InputMethodSettingsView: View {
     var section: InputMethodSettingsSection = .preferences
+    @Binding var removal: SettingsRemoval?
     @Environment(\.isSettingsPageActive) private var isActive
     @ObservedObject private var service = InputMethodService.shared
     @State private var addingApp = false
@@ -76,14 +77,28 @@ struct InputMethodSettingsView: View {
         }
     }
 
-    private var applicationRules: some View {
+    @ViewBuilder private var applicationRules: some View {
+        if !service.configuration.enabled {
+            OneClickPanel {
+                SettingsRow {
+                    Label(AppLocalization.localized("Automatic Switching Off"), systemImage: "pause.circle")
+                    Spacer()
+                    Button(AppLocalization.localized("Enable Automatic Switching")) {
+                        service.update { $0.enabled = true }
+                    }
+                }
+            }
+        }
         SettingsCollection(
             title: "Assigned Input Methods",
             items: service.configuration.rules,
             emptyTitle: "No Application Rules",
             emptyIcon: "app.badge"
         ) {
-            Button(AppLocalization.localized("Add Application…"), systemImage: "plus") { addingApp = true }
+            Button(AppLocalization.localized("Add Application…"), systemImage: "plus") {
+                removal = nil
+                addingApp = true
+            }
                 .buttonStyle(.borderedProminent)
                 .disabled(service.sources.isEmpty)
         } row: { rule, _ in
@@ -96,6 +111,11 @@ struct InputMethodSettingsView: View {
                 } }
             )) {
                 service.update { $0.rules.removeAll { $0.id == rule.id } }
+                guard service.error == nil else { return }
+                removal = SettingsRemoval(name: rule.name) { [service] in
+                    guard !service.configuration.rules.contains(where: { $0.id == rule.id }) else { return }
+                    service.update { $0.setRule(rule) }
+                }
             }
         }
     }

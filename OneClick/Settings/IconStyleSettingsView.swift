@@ -29,7 +29,12 @@ struct AppIconStyleSection: View {
             SettingsRow {
                 LabeledContent(AppLocalization.localized("Menu Preview")) {
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(previewApps) { app in
+                        let apps = appState.apps.filter(\.showInContextMenu).prefix(3)
+                        if apps.isEmpty {
+                            Text(appLocalized: "No apps visible in the context menu")
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(apps) { app in
                             HStack(spacing: 8) {
                                 if appState.appIconStyle != RCAppIconStyle.none.rawValue {
                                     if appState.appIconStyle == RCAppIconStyle.simple.rawValue,
@@ -51,13 +56,5 @@ struct AppIconStyleSection: View {
                 }
             }
         }
-    }
-
-    private var previewApps: [OpenWithApp] {
-        let visibleApps = appState.apps.filter(\.showInContextMenu)
-        if visibleApps.isEmpty {
-            return [OpenWithApp(appURL: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))]
-        }
-        return Array(visibleApps.prefix(3))
     }
 }
