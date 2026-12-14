@@ -34,15 +34,6 @@ An everyday Mac toolkit for Finder right-click actions, archive browsing and inp
 - [x] **Terminal-aware Opening** — Terminal presets hand the containing folder to the app by default, with an automatic/on/off override per app.
 - [x] **Dark Mode** — Full light/dark appearance support with adaptive icons and SF Symbols.
 
-## 📱 More Apps
-
-If OneClick is useful to you, here are two other apps I maintain:
-
-| App | What it does | Download |
-|-----|--------------|----------|
-| [![iMonet icon](images/apps/imonet-icon.png)](https://apps.apple.com/cn/app/imonet/id6770070921?mt=12) **iMonet** | A mouse-first image viewer for macOS. Zoom follows your cursor, with native animated GIF, APNG and WebP playback. | [Mac App Store](https://apps.apple.com/cn/app/imonet/id6770070921?mt=12) |
-| [![LiveCam icon](images/apps/livecam-icon.png)](https://apps.apple.com/cn/app/livecam/id6476108478?mt=12) **LiveCam** | Show your avatar while recording your screen or live streaming, with configurable size, border and shape. | [Mac App Store](https://apps.apple.com/cn/app/livecam/id6476108478?mt=12) |
-
 ## 🏗 Architecture
 
 OneClick uses a dual-process architecture:
@@ -54,9 +45,6 @@ OneClick uses a dual-process architecture:
 
 Communication between the two processes uses `DistributedNotificationCenter`. Settings are persisted via SwiftData with a shared App Group container.
 
-## Menu Bar Appearance
-
-<img src="./images/branding/oneclick-mark-mono.svg" alt="OneClick menu bar icon" width="40">
 
 ## 📦 Installation
 
