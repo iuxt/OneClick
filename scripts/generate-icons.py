@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """Export OneClick's SVG mark to the macOS asset catalog.
 
-Requires CairoSVG and Pillow: python3 -m pip install cairosvg pillow
+Requires CairoSVG. Install with `python3 -m pip install cairosvg`.
 Run from any directory: python3 scripts/generate-icons.py
 """
 
 import copy
-import io
 import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 import cairosvg
-from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,14 +76,6 @@ def main():
     app_svg = svg_bytes(app)
     (BRANDING / "oneclick-app-icon.svg").write_bytes(app_svg)
 
-    # Export each declared slot directly from the vector source, including 16 px.
-    app_dir = ASSETS / "AppIcon.appiconset"
-    entries = json.loads((app_dir / "Contents.json").read_text())["images"]
-    for entry in entries:
-        pixels = int(entry["size"].split("x")[0]) * int(entry["scale"][:-1])
-        cairosvg.svg2png(bytestring=app_svg, write_to=str(app_dir / entry["filename"]),
-                        output_width=pixels, output_height=pixels)
-
     # PDFs retain vector geometry in the settings logo and menu bar.
     logo_dir = ASSETS / "Logo.imageset"
     cairosvg.svg2pdf(bytestring=app_svg, write_to=str(logo_dir / "OneClick.pdf"))
@@ -100,32 +90,7 @@ def main():
                    **{"preserves-vector-representation": True,
                       "template-rendering-intent": "template"})
 
-    # A transparent PNG preview is convenient outside SVG-aware design tools.
-    cairosvg.svg2png(bytestring=app_svg, write_to=str(BRANDING / "preview.png"),
-                    output_width=512, output_height=512)
-    preview = Image.new("RGB", (720, 160), "#E8E8E8")
-    for x, size in zip((24, 180, 270, 336, 382), (128, 64, 32, 24, 16)):
-        png = cairosvg.svg2png(bytestring=app_svg, output_width=size, output_height=size)
-        icon = Image.open(io.BytesIO(png))
-        preview.paste(icon, (x, (160 - size) // 2), icon)
-    for x, background, foreground in ((468, "#F6F3EE", "#343330"),
-                                       (588, "#343330", "#FFFFFF")):
-        preview.paste(background, (x, 24, x + 104, 136))
-        png = cairosvg.svg2png(bytestring=mono_svg, output_width=36, output_height=36)
-        alpha = Image.open(io.BytesIO(png)).getchannel("A")
-        preview.paste(foreground, (x + 34, 62, x + 70, 98), alpha)
-    (ROOT / ".build").mkdir(exist_ok=True)
-    preview.save(ROOT / ".build/oneclick-icon-sizes.png")
-    menu_preview = Image.new("RGB", (480, 112), "#F5F5F5")
-    menu_preview.paste("#282828", (240, 0, 480, 112))
-    for origin, foreground in ((0, "#222222"), (240, "#FFFFFF")):
-        for center, size in ((40, 20), (112, 40), (192, 60)):
-            png = cairosvg.svg2png(bytestring=mono_svg, output_width=size, output_height=size)
-            alpha = Image.open(io.BytesIO(png)).getchannel("A")
-            menu_preview.paste(foreground,
-                               (origin + center - size // 2, (112 - size) // 2), alpha)
-    menu_preview.save(BRANDING / "menu-bar-preview.png")
-    print("Exported Icon Composer layers, app icons, vector PDFs, SVGs and previews.")
+    print("Exported Icon Composer layers, the app SVG and vector PDFs.")
 
 
 if __name__ == "__main__":

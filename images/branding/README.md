@@ -19,12 +19,10 @@ Install Cairo once on macOS with `brew install cairo`. From the repository root 
 
 ```sh
 python3 -m venv .build/icon-tools
-.build/icon-tools/bin/pip install cairosvg pillow
+.build/icon-tools/bin/pip install cairosvg
 .build/icon-tools/bin/python scripts/generate-icons.py
 ```
 
-The exporter generates the full-bleed layers for Icon Composer, a standalone
-`oneclick-app-icon.svg` with a rounded porcelain tile, PNGs for the existing
-AppIcon catalog, and vector PDFs for the settings logo and menu bar.
-Inspect `preview.png`, `menu-bar-preview.png` and `.build/oneclick-icon-sizes.png`
-after changing the artwork.
+The exporter generates the Icon Composer layers, the standalone
+`oneclick-app-icon.svg` used in the README, and vector PDFs for the settings
+logo and menu bar. Xcode compiles the app icon directly from `AppIcon.icon`.

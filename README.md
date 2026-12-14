@@ -1,5 +1,5 @@
 
-[![](./OneClick/Assets.xcassets/AppIcon.appiconset/AppIcon@1x.png)](https://github.com/iuxt/OneClick/releases)
+<a href="https://github.com/iuxt/OneClick/releases"><img src="./images/branding/oneclick-app-icon.svg" alt="OneClick" width="256"></a>
 
 # OneClick
 
@@ -56,7 +56,7 @@ Communication between the two processes uses `DistributedNotificationCenter`. Se
 
 ## Menu Bar Appearance
 
-![OneClick menu bar icon in light and dark appearances](./images/branding/menu-bar-preview.png)
+<img src="./images/branding/oneclick-mark-mono.svg" alt="OneClick menu bar icon" width="40">
 
 ## 📦 Installation
 
