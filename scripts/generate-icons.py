@@ -23,7 +23,8 @@ ET.register_namespace("", NS)
 
 
 def svg_bytes(element):
-    return ET.tostring(element, encoding="utf-8", xml_declaration=True)
+    ET.indent(element)
+    return ET.tostring(element, encoding="utf-8", xml_declaration=True) + b"\n"
 
 
 def write_manifest(directory, images, **properties):
@@ -39,7 +40,7 @@ def main():
         "width": "1024", "height": "1024", "viewBox": "0 0 256 256", "fill": "none",
     })
     ET.SubElement(app, f"{{{NS}}}title").text = "OneClick app icon"
-    ET.SubElement(app, f"{{{NS}}}desc").text = "A soft woodpecker portrait on a warm porcelain tile."
+    ET.SubElement(app, f"{{{NS}}}desc").text = "An orange tabby peeking over a warm porcelain tile."
     tile = {
         "x": "25", "y": "25", "width": "206", "height": "206",
         "rx": "46",
@@ -57,9 +58,23 @@ def main():
     ET.SubElement(clip, f"{{{NS}}}rect", tile)
     ET.SubElement(app, f"{{{NS}}}rect", {**tile, "fill": "url(#porcelain)"})
     portrait = ET.SubElement(app, f"{{{NS}}}g", {"clip-path": "url(#tile)"})
-    for element in mark:
-        if element.tag in (f"{{{NS}}}path", f"{{{NS}}}circle"):
-            portrait.append(copy.deepcopy(element))
+    # Icon Composer supplies the macOS mask and margins. Map the same portrait
+    # to the full tile, with one editable SVG per top-level group.
+    layers = ROOT / "OneClick/AppIcon.icon/Assets"
+    layers.mkdir(parents=True, exist_ok=True)
+    for group in mark.findall(f"{{{NS}}}g"):
+        portrait.append(copy.deepcopy(group))
+        layer = ET.Element(mark.tag, {
+            "width": "1024", "height": "1024",
+            "viewBox": " ".join(tile[key] for key in ("x", "y", "width", "height")),
+        })
+        layer_defs = ET.SubElement(layer, f"{{{NS}}}defs")
+        fills = {shape.get("fill") for shape in group.iter()}
+        for definition in mark.find(f"{{{NS}}}defs"):
+            if f"url(#{definition.get('id')})" in fills:
+                layer_defs.append(copy.deepcopy(definition))
+        layer.append(copy.deepcopy(group))
+        (layers / f"{group.attrib['id']}.svg").write_bytes(svg_bytes(layer))
     app_svg = svg_bytes(app)
     (BRANDING / "oneclick-app-icon.svg").write_bytes(app_svg)
 
@@ -110,7 +125,7 @@ def main():
             menu_preview.paste(foreground,
                                (origin + center - size // 2, (112 - size) // 2), alpha)
     menu_preview.save(BRANDING / "menu-bar-preview.png")
-    print("Exported app icons, vector PDFs, SVGs and previews.")
+    print("Exported Icon Composer layers, app icons, vector PDFs, SVGs and previews.")
 
 
 if __name__ == "__main__":

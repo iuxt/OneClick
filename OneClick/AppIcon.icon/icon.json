@@ -1,0 +1,42 @@
+{
+  "fill-specializations": [
+    { "value": { "solid": "srgb:0.972,0.957,0.937,1.000" } },
+    { "appearance": "dark", "value": { "solid": "srgb:0.166,0.135,0.136,1.000" } }
+  ],
+  "groups": [
+    {
+      "name": "Expression",
+      "layers": [
+        { "name": "Eyes and nose", "image-name": "face.svg", "glass": false },
+        {
+          "name": "Cream cheeks",
+          "image-name": "cheeks.svg",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.972,0.868,0.754,1.000",
+                  "srgb:0.732,0.559,0.471,1.000"
+                ],
+                "orientation": { "start": { "x": 0.5, "y": 0 }, "stop": { "x": 0.5, "y": 1 } }
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.08 },
+      "translucency": { "enabled": false, "value": 0 }
+    },
+    {
+      "name": "Orange tabby",
+      "layers": [
+        { "name": "Fur and stripes", "image-name": "tabby.svg", "glass": false }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0.12 },
+      "translucency": { "enabled": false, "value": 0 }
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}

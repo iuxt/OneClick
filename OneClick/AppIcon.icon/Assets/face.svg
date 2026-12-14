@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="25 25 206 206">
+  <defs>
+    <linearGradient id="cocoa" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#734938" />
+      <stop offset="1" stop-color="#502F25" />
+    </linearGradient>
+  </defs>
+  <g id="face">
+    <circle fill="#34251F" cx="110" cy="153" r="4" />
+    <circle fill="#34251F" cx="130" cy="154" r="4" />
+    <path fill="url(#cocoa)" d="M114 175.2Q120 174.5 126 175.7C127.3 176 127.5 177.1 126.5 178.2L121.1 183.6Q119.6 185.1 118.2 183.4L113.1 177.6C112.2 176.5 112.6 175.4 114 175.2Z" />
+  </g>
+</svg>

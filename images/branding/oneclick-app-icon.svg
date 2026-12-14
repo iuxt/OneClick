@@ -1,23 +1,53 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" fill="none"><title>OneClick app icon</title><desc>A soft woodpecker portrait on a warm porcelain tile.</desc><defs><linearGradient id="crest" x1="63" y1="43" x2="121" y2="110" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#CA8175" />
-      <stop offset="1" stop-color="#AC5E55" />
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" fill="none">
+  <title>OneClick app icon</title>
+  <desc>An orange tabby peeking over a warm porcelain tile.</desc>
+  <defs>
+    <linearGradient id="fur" x1="0.42" y1="0" x2="0.55" y2="1">
+      <stop stop-color="#F7BE87" />
+      <stop offset="0.55" stop-color="#EDA669" />
+      <stop offset="1" stop-color="#D98750" />
     </linearGradient>
-    <linearGradient id="body" x1="49" y1="107" x2="142" y2="250" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#66635F" />
-      <stop offset="1" stop-color="#343330" />
+    <linearGradient id="ear" x1="0.65" y1="0" x2="0.3" y2="1">
+      <stop stop-color="#F6B67F" />
+      <stop offset="1" stop-color="#DF9056" />
     </linearGradient>
-    <linearGradient id="cheek" x1="66" y1="113" x2="135" y2="231" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#E3DFD7" />
-      <stop offset="1" stop-color="#C7C2B9" />
+    <linearGradient id="cinnamon" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#B96B3D" />
+      <stop offset="1" stop-color="#CF8050" />
     </linearGradient>
-    <linearGradient id="beak" x1="165" y1="137" x2="204" y2="168" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#B9B4AB" />
-      <stop offset="1" stop-color="#979188" />
+    <linearGradient id="cream" x1="0.5" y1="0" x2="0.38" y2="1">
+      <stop stop-color="#FFF5E7" />
+      <stop offset="1" stop-color="#EAD5BF" />
     </linearGradient>
-  <linearGradient id="porcelain" x1="51" y1="25" x2="204" y2="231" gradientUnits="userSpaceOnUse"><stop stop-color="#F6F3EE" /><stop offset="1" stop-color="#ECE8E1" /></linearGradient><clipPath id="tile"><rect x="25" y="25" width="206" height="206" rx="46" /></clipPath></defs><rect x="25" y="25" width="206" height="206" rx="46" fill="url(#porcelain)" /><g clip-path="url(#tile)"><path id="crest-shape" fill="url(#crest)" d="M46 103C39 84 42 57 50 39C52 34 57 34 62 38L110 72C122 81 129 94 130 109L46 103Z" />
-  <path id="body-shape" fill="url(#body)" d="M24 159C16 132 22 106 41 90C59 75 85 74 108 82C137 84 159 105 165 130C170 150 166 170 153 184C175 204 187 233 189 264H-7C-1 220 8 183 24 159Z" />
-  <path id="cheek-shape" fill="url(#cheek)" d="M42 122C61 105 87 101 111 110C137 120 152 140 151 159C150 174 137 187 117 194C112 216 116 241 124 264H43C50 239 60 217 76 197C50 186 34 163 35 142C35 134 37 127 42 122Z" />
-  <path id="beak-shape" fill="url(#beak)" d="M150 139C170 133 196 138 227 149C231 150 232 153 227 156C205 168 178 174 151 167C154 158 154 149 150 139Z" />
-  <circle id="eye" cx="121" cy="136" r="5.5" fill="#302F2C" />
-</g></svg>
+    <linearGradient id="cocoa" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#734938" />
+      <stop offset="1" stop-color="#502F25" />
+    </linearGradient>
+    <linearGradient id="porcelain" x1="51" y1="25" x2="204" y2="231" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6F3EE" />
+      <stop offset="1" stop-color="#ECE8E1" />
+    </linearGradient>
+    <clipPath id="tile">
+      <rect x="25" y="25" width="206" height="206" rx="46" />
+    </clipPath>
+  </defs>
+  <rect x="25" y="25" width="206" height="206" rx="46" fill="url(#porcelain)" />
+  <g clip-path="url(#tile)">
+    <g id="tabby">
+      <path fill="url(#ear)" d="M146 112C155 105 170 96 180 92C185 90 188 92 190 97C194 109 197 128 196 145Z" />
+      <path fill="url(#fur)" d="M0 168C6 143 18 128 34 118C37 105 41 89 46 79C48 74 52 74 57 77C69 83 81 91 90 101C111 99 133 102 153 108C204 123 233 169 245 237L0 249Z" />
+      <path fill="url(#cinnamon)" d="M97 100.5Q102 100.3 108 100.4L111 114.5C112.6 122 102 124 100.5 116.6Z" />
+      <path fill="url(#cinnamon)" d="M114 100.7Q120 101 126 101.9L130 122.7C131.5 130.5 119.7 132.6 118.2 124.7Z" />
+      <path fill="url(#cinnamon)" d="M133 103Q138 103.9 143.5 105.4L146 116.4C147.5 123.5 137.2 125.5 135.7 118.4Z" />
+    </g>
+    <g id="cheeks">
+      <path fill="url(#cream)" d="M0 206C20 166 59 152 86 160C99 163 111 170 120 179C136 166 152 162 170 166C202 172 222 201 226 239L0 249Z" />
+    </g>
+    <g id="face">
+      <circle fill="#34251F" cx="110" cy="153" r="4" />
+      <circle fill="#34251F" cx="130" cy="154" r="4" />
+      <path fill="url(#cocoa)" d="M114 175.2Q120 174.5 126 175.7C127.3 176 127.5 177.1 126.5 178.2L121.1 183.6Q119.6 185.1 118.2 183.4L113.1 177.6C112.2 176.5 112.6 175.4 114 175.2Z" />
+    </g>
+  </g>
+</svg>

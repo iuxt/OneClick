@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="25 25 206 206">
+  <defs>
+    <linearGradient id="cream" x1="0.5" y1="0" x2="0.38" y2="1">
+      <stop stop-color="#FFF5E7" />
+      <stop offset="1" stop-color="#EAD5BF" />
+    </linearGradient>
+  </defs>
+  <g id="cheeks">
+    <path fill="url(#cream)" d="M0 206C20 166 59 152 86 160C99 163 111 170 120 179C136 166 152 162 170 166C202 172 222 201 226 239L0 249Z" />
+  </g>
+</svg>

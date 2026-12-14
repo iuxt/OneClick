@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="25 25 206 206">
+  <defs>
+    <linearGradient id="fur" x1="0.42" y1="0" x2="0.55" y2="1">
+      <stop stop-color="#F7BE87" />
+      <stop offset="0.55" stop-color="#EDA669" />
+      <stop offset="1" stop-color="#D98750" />
+    </linearGradient>
+    <linearGradient id="ear" x1="0.65" y1="0" x2="0.3" y2="1">
+      <stop stop-color="#F6B67F" />
+      <stop offset="1" stop-color="#DF9056" />
+    </linearGradient>
+    <linearGradient id="cinnamon" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#B96B3D" />
+      <stop offset="1" stop-color="#CF8050" />
+    </linearGradient>
+  </defs>
+  <g id="tabby">
+    <path fill="url(#ear)" d="M146 112C155 105 170 96 180 92C185 90 188 92 190 97C194 109 197 128 196 145Z" />
+    <path fill="url(#fur)" d="M0 168C6 143 18 128 34 118C37 105 41 89 46 79C48 74 52 74 57 77C69 83 81 91 90 101C111 99 133 102 153 108C204 123 233 169 245 237L0 249Z" />
+    <path fill="url(#cinnamon)" d="M97 100.5Q102 100.3 108 100.4L111 114.5C112.6 122 102 124 100.5 116.6Z" />
+    <path fill="url(#cinnamon)" d="M114 100.7Q120 101 126 101.9L130 122.7C131.5 130.5 119.7 132.6 118.2 124.7Z" />
+    <path fill="url(#cinnamon)" d="M133 103Q138 103.9 143.5 105.4L146 116.4C147.5 123.5 137.2 125.5 135.7 118.4Z" />
+  </g>
+</svg>

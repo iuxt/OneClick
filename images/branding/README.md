@@ -1,21 +1,21 @@
 # OneClick icon
 
-The woodpecker is a soft, oversized portrait inspired by the quiet.md app's warm
-porcelain background, rounded animal silhouette and minimal dot eyes. A muted
-terracotta crest, rounded warm-gray beak and ivory cheek keep OneClick's own
-identity. Gentle vector gradients give the portrait depth without outlines,
-embedded bitmaps or decorative highlights. The breast runs off the bottom edge.
+The orange tabby has three cinnamon stripes, small dot eyes and oversized cream
+cheeks. The menu bar uses a single silhouette with the stripes, eyes and nose
+cut out so that macOS can tint it against light and dark backgrounds.
 
-- `oneclick-mark.svg`: editable source of the transparent color mark.
-- `oneclick-app-icon.svg`: generated close-up, clipped to an ivory rounded square.
-- `oneclick-mark-mono.svg`: independently editable 20 pt menu bar mark.
-- `preview.png`: generated 512 px app icon preview.
-- `menu-bar-preview.png`: generated light/dark menu mark at 1×, 2× and 3×.
+## Editing the artwork
 
-Palette: charcoal `#343330`, terracotta `#CA8175`, warm gray `#B9B4AB`,
-ivory `#E3DFD7`, porcelain `#F6F3EE`.
+- Edit `oneclick-mark.svg` for the color portrait. Keep the top-level group IDs
+  `tabby`, `cheeks` and `face` in sync with the layer names in `OneClick/AppIcon.icon/icon.json`.
+- Edit `oneclick-mark-mono.svg` for the 20 pt menu bar template.
+- Adjust the background, appearance variants and effects in Icon Composer.
+  Regenerating the artwork replaces the SVG layers in `OneClick/AppIcon.icon/Assets`
+  and leaves the Icon Composer settings intact.
 
-After editing `oneclick-mark.svg`, regenerate the assets from the repository root:
+## Regenerating the assets
+
+Install Cairo once on macOS with `brew install cairo`. From the repository root run
 
 ```sh
 python3 -m venv .build/icon-tools
@@ -23,9 +23,8 @@ python3 -m venv .build/icon-tools
 .build/icon-tools/bin/python scripts/generate-icons.py
 ```
 
-CairoSVG also needs Cairo installed on the host (`brew install cairo` on macOS).
-The exporter renders each app icon size from SVG and produces vector PDFs for
-the settings logo and the adaptive menu bar template. The 20 pt menu bar mark
-follows the app icon's close-up profile, with a broad beak and a cheek cutout
-that opens into the breast. Edit `oneclick-mark-mono.svg` independently to
-adjust the template and regenerate its previews.
+The exporter generates the full-bleed layers for Icon Composer, a standalone
+`oneclick-app-icon.svg` with a rounded porcelain tile, PNGs for the existing
+AppIcon catalog, and vector PDFs for the settings logo and menu bar.
+Inspect `preview.png`, `menu-bar-preview.png` and `.build/oneclick-icon-sizes.png`
+after changing the artwork.
