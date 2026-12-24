@@ -6,9 +6,22 @@ import Testing
 private final class FakeInputMethods: InputMethodProviding {
     var current = "english"
     var selected: [String] = []
+    var delayed = false
+    private let selections = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+
+    func waitForSelection() async {
+        // Other suites can occupy the main actor before the switch task even starts.
+        for await _ in selections.stream { return }
+    }
+
     func sources() -> [InputMethodSource] { [InputMethodSource(id: "english", name: "English"), InputMethodSource(id: "chinese", name: "Chinese")] }
     func currentID() -> String? { current }
-    func select(_ id: String) -> Bool { selected.append(id); current = id; return true }
+    func select(_ id: String) -> Bool {
+        selected.append(id)
+        if !delayed { current = id }
+        selections.continuation.yield(())
+        return true
+    }
 }
 
 @MainActor
@@ -40,7 +53,7 @@ struct InputMethodServiceTests {
         #expect(config.target(for: "other") == nil)
     }
 
-    @Test func cancelledSwitchDoesNotApplyToNextApplication() async throws {
+    @Test(.timeLimit(.minutes(1))) func cancelledSwitchDoesNotApplyToNextApplication() async throws {
         let name = "oneclick-input-test-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
@@ -52,15 +65,55 @@ struct InputMethodServiceTests {
         try await Task.sleep(for: .milliseconds(350))
         #expect(provider.selected.isEmpty)
         service.activate(bundleID: "editor")
-        let deadline = ContinuousClock.now + .seconds(3)
-        while provider.selected.isEmpty && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await provider.waitForSelection()
         #expect(provider.selected == ["chinese"])
         service.stop()
         let restored = InputMethodService(defaults: defaults, provider: provider, secureInputEnabled: { false })
         #expect(restored.configuration.enabled)
         #expect(restored.configuration.target(for: "editor") == "chinese")
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func completedSwitchDoesNotOverwriteManualChoice(delayed: Bool) async throws {
+        let name = "oneclick-input-manual-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let provider = FakeInputMethods()
+        provider.delayed = delayed
+        let service = InputMethodService(defaults: defaults, provider: provider, secureInputEnabled: { false })
+        defer { service.stop() }
+        service.update { $0.enabled = true; $0.defaultSourceID = "chinese"; $0.remember = true }
+        service.activate(bundleID: "editor")
+        await provider.waitForSelection()
+        try #require(provider.selected == ["chinese"])
+        if delayed {
+            provider.current = "chinese"
+            service.sourceChanged(frontmostBundleID: "editor")
+            #expect(service.configuration.rememberedSources.isEmpty)
+        }
+        provider.current = "english"
+        try await Task.sleep(for: .milliseconds(380))
+        #expect(provider.selected == ["chinese"])
+        service.sourceChanged(frontmostBundleID: "editor")
+        #expect(service.configuration.rememberedSources["editor"] == "english")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func cancelledRetryCannotClearNextAppsSwitchState() async throws {
+        let name = "oneclick-input-retry-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let provider = FakeInputMethods()
+        provider.delayed = true
+        let service = InputMethodService(defaults: defaults, provider: provider, secureInputEnabled: { false })
+        defer { service.stop() }
+        service.update { $0.enabled = true; $0.defaultSourceID = "chinese"; $0.remember = true }
+        service.activate(bundleID: "editor")
+        await provider.waitForSelection()
+        try #require(!provider.selected.isEmpty)
+        service.activate(bundleID: "chat")
+        await Task.yield()
+        service.sourceChanged(frontmostBundleID: "chat")
+        #expect(service.configuration.rememberedSources["chat"] == nil)
     }
 
     @Test func disabledServiceNeverSwitches() async throws {

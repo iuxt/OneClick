@@ -5,11 +5,12 @@ import Foundation
 /// omitted by exclusion rules. Never recursively remove a live source directory.
 nonisolated struct ArchiveSourceSnapshot {
     enum Failure: LocalizedError {
-        case changed, notArchived, incompleteExtraction
+        case changed, notArchived, incompleteExtraction, ambiguousVolumes
 
         var errorDescription: String? {
             let key = switch self {
             case .changed: "The source files changed during the operation. Deletion was stopped to protect the remaining originals."
+            case .ambiguousVolumes: "The archive volumes could not be confirmed. All original files were kept."
             case .notArchived: "Some source files were excluded or could not be confirmed in the archive. Originals were kept."
             case .incompleteExtraction: "Some entries could not be confirmed in the extracted files. The original archive was kept."
             }
@@ -117,7 +118,16 @@ nonisolated struct ArchiveSourceSnapshot {
         }
     }
 
-    func removeUnchanged() throws {
+    func removeUnchanged(protectedPaths: Set<[String]> = Utils.protectedPaths()) throws {
+        // Check every root before unlinking even one child. Removing a parent
+        // would also remove any protected directory nested inside that tree.
+        for source in sources {
+            let path = source.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+            if let protected = protectedPaths.first(where: { $0.starts(with: path) }) {
+                throw ArchiveError.protectedDirectory(NSString.path(withComponents: protected))
+            }
+        }
+
         // Check the complete selection before deleting any of it. ctime also
         // catches edits whose modification time has subsequently been restored.
         guard try Self(sources).nodes == nodes else { throw Failure.changed }

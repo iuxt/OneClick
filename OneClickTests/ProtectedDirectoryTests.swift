@@ -17,6 +17,9 @@ struct ProtectedDirectoryTests {
         let link = root.appendingPathComponent("applications-link")
         try fm.createSymbolicLink(at: link, withDestinationURL: URL(fileURLWithPath: "/Applications"))
         #expect(Utils.isProtectedFolder(link.path))
+        let snapshot = try ArchiveSourceSnapshot([link])
+        #expect(throws: ArchiveError.protectedDirectory("/Applications")) { try snapshot.removeUnchanged() }
+        #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == "/Applications")
         #expect(!Utils.isProtectedFolder(root.appendingPathComponent("Applications").path))
         #expect(!Utils.isProtectedFolder("/Applications/OneClick.app"))
         #expect(!Utils.isProtectedFolder(Constants.HomedirPath + "/Desktop/file.txt"))

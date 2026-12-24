@@ -20,7 +20,7 @@ struct LocalIPCProbe {
         let disconnected = DispatchSemaphore(value: 0)
         let expected = Data((isServer ? "ping" : "pong").utf8)
         let transport = LocalIPCTransport(socketURL: directory.appendingPathComponent("ipc.sock"), isServer: isServer,
-                                          verifyPeer: { verifier.accepts(socket: $0) }, receive: { data in
+                                          verifyPeer: { verifier.accepts(socket: $0) }, receive: { data, _ in
             if data == expected { received.signal() }
             if data == Data("done".utf8) { done.signal() }
         }, connected: { connected.signal() }, disconnected: { disconnected.signal() })

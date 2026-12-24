@@ -118,6 +118,33 @@ struct CustomCompressionTests {
         #expect(try mount.resourceValues(forKeys: [.volumeNameKey]).volumeName == "Custom Volume")
     }
 
+    @Test func diskImageFiltersNestedFilesAndRetainsAllOriginalsIfAnyWereExcluded() async throws {
+        let root = try directory()
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let folder = root.appendingPathComponent("source", isDirectory: true)
+        let nested = folder.appendingPathComponent("nested", isDirectory: true)
+        try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+        let keep = nested.appendingPathComponent("include.txt")
+        let omit = nested.appendingPathComponent("omit.tmp")
+        let top = root.appendingPathComponent("top.tmp")
+        for url in [keep, omit, top] { try Data("original".utf8).write(to: url) }
+
+        do {
+            _ = try await ArchiveService.perform(.init(operation: .dmg, urls: [folder, top],
+                                                       deletesSourcesAfterSuccess: true, diskImageFormat: .zlib),
+                                                 settings: .init(excludeFiles: true, exclusionList: "*.tmp"))
+            Issue.record("Excluded originals must prevent deletion")
+        } catch let ArchiveError.sourceDeletionFailed(image, detail) {
+            #expect(detail == ArchiveSourceSnapshot.Failure.notArchived.localizedDescription)
+            let contents = try output(ArchiveService.sevenZipURL(), ["l", "-ba", "--", image.path])
+            #expect(contents.contains("include.txt"))
+            #expect(!contents.contains("omit.tmp"))
+            #expect(!contents.contains("top.tmp"))
+        }
+        for url in [keep, omit, top] { #expect(try Data(contentsOf: url) == Data("original".utf8)) }
+    }
+
     @Test func diskImageDeletionRequiresVerifiedReadableImage() async throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }

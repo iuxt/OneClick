@@ -16,6 +16,7 @@ import AppKit
 enum MainToExtensionAction: String, Codable {
     /// 发送完整菜单配置
     case menuConfig = "menu-config"
+    case menuTooLarge = "menu-too-large"
     /// 主程序启动通知
     case running = "running"
     /// 主程序退出通知
@@ -55,6 +56,7 @@ struct MenuConfigPayload: Codable {
     let appsCollapsed: Bool
     /// 是否折叠新建文件菜单（默认 true）
     let newFilesCollapsed: Bool
+    var showsNewFileSubmenu: Bool { newFilesCollapsed && !newFiles.isEmpty }
     /// 是否折叠常用目录菜单（默认 true）
     let commonDirsCollapsed: Bool
     /// 应用图标样式：0=无图标 1=简单图标（单色 template） 2=原始图标（默认）
@@ -189,25 +191,36 @@ private let logger = Logger(
 
 /// 消息管理器 - 处理主程序和 Extension 之间的通信
 class Messager: @unchecked Sendable {
+    struct Request {
+        let id: UUID
+        let connectionID: UUID
+    }
+
+    private typealias Handler = (Data?, Request?) -> Void
     static let shared = Messager()
 
     // 消息处理器存储
     // Registration and dispatch use the main queue; the lock also protects lifecycle changes.
     // Swift 6 严格并发下用锁保护，避免数据竞争（原 nonisolated(unsafe) 无同步）。
     private let handlersLock = NSLock()
-    nonisolated(unsafe) private var mainToExtensionHandlers: [MainToExtensionAction: (Data?) -> Void] = [:]
-    nonisolated(unsafe) private var extensionToMainHandlers: [ExtensionToMainAction: (Data?) -> Void] = [:]
+    nonisolated(unsafe) private var mainToExtensionHandlers: [MainToExtensionAction: Handler] = [:]
+    nonisolated(unsafe) private var extensionToMainHandlers: [ExtensionToMainAction: Handler] = [:]
 
     private let isExtension: Bool
     private let inbox: IPCInbox
-    private var transport: LocalIPCTransport?
+    // A disabled test host must be distinguishable from a failed production startup.
+    private var transportStartup: Result<LocalIPCTransport, Error>?
+    var didAttemptTransportStartup: Bool { transportStartup != nil }
+    private var transport: LocalIPCTransport? { try? transportStartup?.get() }
 
     private init() {
         isExtension = Bundle.main.bundleIdentifier?.hasSuffix(".FinderSyncExt") == true
         inbox = IPCInbox(direction: isExtension ? .mainToExtension : .extensionToMain)
+        // The menu bar and runtime can access shared before the app launch callback.
+        guard ProcessInfo.processInfo.environment["ONECLICK_TESTING"] != "1" else { return }
         do {
-            transport = try LocalIPCTransport(isExtension: isExtension, receive: { [weak self] data in
-                DispatchQueue.main.async { self?.receiveVerifiedFrame(data) }
+            let transport = try LocalIPCTransport(isExtension: isExtension, receive: { [weak self] data, connectionID in
+                DispatchQueue.main.async { self?.receiveVerifiedFrame(data, from: connectionID) }
             }, connected: { [weak self] in
                 DispatchQueue.main.async {
                     guard let self else { return }
@@ -218,7 +231,7 @@ class Messager: @unchecked Sendable {
                         self.handlersLock.lock()
                         let configuration = self.extensionToMainHandlers[.requestConfig]
                         self.handlersLock.unlock()
-                        configuration?(nil)
+                        configuration?(nil, nil)
                     }
                 }
             }, disconnected: { [weak self] in
@@ -227,11 +240,13 @@ class Messager: @unchecked Sendable {
                     self.handlersLock.lock()
                     let offline = self.mainToExtensionHandlers[.quit]
                     self.handlersLock.unlock()
-                    offline?(nil)
+                    offline?(nil, nil)
                 }
             })
-            transport?.start()
+            transportStartup = .success(transport)
+            transport.start()
         } catch {
+            transportStartup = .failure(error)
             logger.error("Cannot start authenticated IPC: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -248,13 +263,16 @@ class Messager: @unchecked Sendable {
         send(direction: .extensionToMain, action: action.rawValue, data: data)
     }
 
-    private func send<T: Encodable>(direction: IPCDirection, action: String, data: T?) {
+    @discardableResult
+    private func send<T: Encodable>(direction: IPCDirection, action: String, data: T?,
+                                    id: UUID = UUID(), to connectionID: UUID? = nil) -> LocalIPCTransport.SendResult {
         do {
             let payload = try data.map { try JSONEncoder().encode($0) }
-            let frame = IPCEnvelope(direction: direction, action: action, payload: payload)
-            transport?.send(try JSONEncoder().encode(frame))
+            let frame = IPCEnvelope(id: id, direction: direction, action: action, payload: payload)
+            return transport?.send(try JSONEncoder().encode(frame), to: connectionID) ?? .unavailable
         } catch {
             logger.error("Failed to encode IPC message: \(error.localizedDescription, privacy: .public)")
+            return .unavailable
         }
     }
 
@@ -263,12 +281,12 @@ class Messager: @unchecked Sendable {
     /// Extension 注册主程序消息处理器
     func onMainMessage(_ action: MainToExtensionAction, handler: @escaping (Data?) -> Void) {
         handlersLock.lock()
-        mainToExtensionHandlers[action] = handler
+        mainToExtensionHandlers[action] = { payload, _ in handler(payload) }
         handlersLock.unlock()
     }
 
     /// 主程序注册 Extension 消息处理器
-    func onExtensionMessage(_ action: ExtensionToMainAction, handler: @escaping (Data?) -> Void) {
+    func onExtensionMessage(_ action: ExtensionToMainAction, handler: @escaping (Data?, Request?) -> Void) {
         handlersLock.lock()
         extensionToMainHandlers[action] = handler
         handlersLock.unlock()
@@ -276,11 +294,11 @@ class Messager: @unchecked Sendable {
 
     // Called exclusively by the transport after kernel peer identity and code
     // signature validation. No notification observer or public selector exists.
-    private func receiveVerifiedFrame(_ data: Data) {
+    private func receiveVerifiedFrame(_ data: Data, from connectionID: UUID) {
         do {
             let frame = try inbox.decode(data)
             handlersLock.lock()
-            let handler: ((Data?) -> Void)?
+            let handler: Handler?
             if isExtension, let action = MainToExtensionAction(rawValue: frame.action) {
                 handler = mainToExtensionHandlers[action]
             } else if !isExtension, let action = ExtensionToMainAction(rawValue: frame.action) {
@@ -289,7 +307,7 @@ class Messager: @unchecked Sendable {
                 handler = nil
             }
             handlersLock.unlock()
-            handler?(frame.payload)
+            handler?(frame.payload, Request(id: frame.id, connectionID: connectionID))
         } catch {
             logger.warning("Rejected IPC frame: \(error.localizedDescription, privacy: .public)")
         }
@@ -299,7 +317,10 @@ class Messager: @unchecked Sendable {
 
     /// 主程序发送菜单配置给 Extension
     func sendMenuConfig(_ config: MenuConfigPayload) {
-        sendToExtension(.menuConfig, data: config)
+        guard !isExtension else { return }
+        if send(direction: .mainToExtension, action: MainToExtensionAction.menuConfig.rawValue, data: config) == .tooLarge {
+            sendToExtension(.menuTooLarge, data: Optional<Int>.none)
+        }
     }
 
     /// 发送主程序启动通知
@@ -314,8 +335,10 @@ class Messager: @unchecked Sendable {
     }
 
     /// 发送点击事件确认（主程序已收到 click，供扩展判断可通信性）
-    func sendActionAck() {
-        sendToExtension(.actionAck, data: Optional<Int>.none)
+    func sendActionAck(for request: Request) {
+        guard !isExtension else { return }
+        send(direction: .mainToExtension, action: MainToExtensionAction.actionAck.rawValue,
+             data: request.id, to: request.connectionID)
     }
 
     /// Extension 发送心跳
@@ -329,8 +352,9 @@ class Messager: @unchecked Sendable {
     }
 
     /// Extension 发送点击事件
-    func sendClickEvent(_ event: ClickEventPayload) {
-        sendToMain(.click, data: event)
+    func sendClickEvent(_ event: ClickEventPayload, id: UUID) -> LocalIPCTransport.SendResult {
+        guard isExtension else { return .unavailable }
+        return send(direction: .extensionToMain, action: ExtensionToMainAction.click.rawValue, data: event, id: id)
     }
 
     // MARK: - 解码辅助

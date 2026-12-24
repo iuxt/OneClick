@@ -32,6 +32,19 @@ struct InteractionRegressionTests {
         #expect(try JSONDecoder().decode(NewFileMenuItem.self, from: legacy).appURL == nil)
     }
 
+    @Test func sidebarIgnoresWindowSelectionAndNeverAllowsPermanentDeletion() {
+        let clicked = URL(fileURLWithPath: "/tmp/sidebar")
+        let selected = URL(fileURLWithPath: "/tmp/unrelated.txt")
+        #expect(FinderActionTargets.resolve(trigger: .contextualSidebar, selected: [selected], container: clicked) == [clicked.path])
+        #expect(FinderActionTargets.resolve(trigger: .contextualSidebar, selected: [selected], container: nil).isEmpty)
+        #expect(FinderActionTargets.openApp(trigger: .contextualSidebar, selected: [selected], container: clicked) == [clicked.path])
+        #expect(!FinderActionTargets.canDelete(trigger: .contextualSidebar, hasSelection: true))
+        #expect(!FinderActionTargets.canDelete(trigger: .contextualContainer, hasSelection: true))
+        #expect(!FinderActionTargets.canDelete(trigger: .toolbar, hasSelection: false))
+        #expect(FinderActionTargets.canDelete(trigger: .toolbar, hasSelection: true))
+        #expect(FinderActionTargets.canDelete(trigger: .contextualItems, hasSelection: true))
+    }
+
     @Test func emptySpaceActionsUseTheClickedFolderInsteadOfStaleSelection() {
         let folder = URL(fileURLWithPath: "/tmp/folder%20name")
         let selected = URL(fileURLWithPath: "/tmp/another/file.txt")

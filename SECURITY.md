@@ -45,7 +45,7 @@ We follow a coordinated disclosure process:
 
 As a macOS Finder extension, OneClick has these security-sensitive areas:
 
-- **File System Access** — OneClick is sandboxed and uses security-scoped bookmarks for per-folder authorization: file operations check `PermissionService.hasAccess(to:)`; un-authorized folders trigger a one-time `NSOpenPanel` grant that is cached as a bookmark. Full Disk Access is not used.
+- **File System Access** — The Finder Sync extension runs in App Sandbox. The main app runs outside App Sandbox and accesses files directly. macOS privacy controls and filesystem permissions apply when the app reads or writes files.
 - **Inter-Process Communication** — The main app and Finder extension use a local stream with mutual code-signature checks against the kernel-provided peer audit token. No communication keys or Keychain access are required. Versioned frames reject stale and replayed messages. See [IPC authentication](docs/ipc-security.md).
 - **Third-Party App Launching** — OneClick can launch external applications with custom arguments. Arguments are properly escaped to prevent injection.
 

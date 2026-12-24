@@ -12,6 +12,23 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 
 
+class ReleaseGuidanceTests(unittest.TestCase):
+    def test_upgrade_guidance_covers_last_rclick_release(self):
+        # v3.0.1 still used RClickDatabase.sqlite. CI may have a shallow checkout.
+        for name, cutoff in (("README.md", "v3.0.1 or earlier"),
+                             ("docs/releasing.md", "v3.0.1 或更早版本")):
+            with self.subTest(name=name):
+                paragraphs = (ROOT / name).read_text().split("\n\n")
+                self.assertTrue(any(cutoff in p and "v3.0.2" in p for p in paragraphs))
+
+    def test_current_guides_do_not_advertise_retired_ipc_or_folder_grants(self):
+        for name in ("README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/archives.md"):
+            with self.subTest(name=name):
+                content = " ".join((ROOT / name).read_text().lower().split())
+                for term in ("distributednotificationcenter", "per-folder authorization", "bookmark service"):
+                    self.assertNotIn(term, content, f"{name} still advertises {term}")
+
+
 class VersionCommandTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()

@@ -191,6 +191,10 @@ struct RCAction: @MainActor RCBase {
         lhs.id == rhs.id
     }
 
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+
     var id: String
 
     var name: String
@@ -259,6 +263,10 @@ extension RCAction {
 struct NewFile: @MainActor RCBase {
     static func == (lhs: NewFile, rhs: NewFile) -> Bool {
         lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
     }
 
     var ext: String

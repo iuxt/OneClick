@@ -114,6 +114,8 @@ final class InputMethodService: ObservableObject {
     private var sourceTask: Task<Void, Never>?
     private var switchingTask: Task<Void, Never>?
     private var switching = false
+    // Notifications can arrive after select() has already reported success.
+    private var automaticSource: String?
 
     init(defaults: UserDefaults = .group, provider: any InputMethodProviding = SystemInputMethodProvider(),
          secureInputEnabled: @escaping () -> Bool = { IsSecureEventInputEnabled() }) {
@@ -153,6 +155,7 @@ final class InputMethodService: ObservableObject {
         sourceTask?.cancel(); sourceTask = nil
         switchingTask?.cancel(); switchingTask = nil
         switching = false
+        automaticSource = nil
     }
 
     func reloadConfiguration() {
@@ -189,10 +192,17 @@ final class InputMethodService: ObservableObject {
         update { $0.setRule(InputMethodRule(bundleID: id, name: name, sourceID: sourceID)) }
     }
 
-    private func sourceChanged() {
+    func sourceChanged(frontmostBundleID: String? = NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
         refresh()
-        guard configuration.enabled, configuration.remember, !switching, !secureInputEnabled(),
-              NSWorkspace.shared.frontmostApplication?.bundleIdentifier == activeBundleID,
+        guard frontmostBundleID == activeBundleID else { return }
+        if let automaticSource, automaticSource == currentSourceID {
+            switchingTask?.cancel()
+            switching = false
+            return
+        }
+        guard !switching else { return }
+        automaticSource = nil
+        guard configuration.enabled, configuration.remember, !secureInputEnabled(),
               let id = activeBundleID, let source = currentSourceID,
               !configuration.rules.contains(where: { $0.bundleID == id }),
               configuration.rememberedSources[id] != source else { return }
@@ -215,6 +225,7 @@ final class InputMethodService: ObservableObject {
     func activate(bundleID: String?) {
         switchingTask?.cancel()
         switching = false
+        automaticSource = nil
         activeBundleID = bundleID
         refresh()
         guard configuration.enabled, let bundleID,
@@ -224,20 +235,25 @@ final class InputMethodService: ObservableObject {
         switchingTask = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
             guard let self else { return }
-            defer { self.switching = false }
+            // A cancelled switch may resume while its replacement is active.
+            defer { if !Task.isCancelled { self.switching = false } }
             // A bounded read-back handles input methods that report success before switching.
             for _ in 0..<3 {
                 guard !Task.isCancelled, self.activeBundleID == bundleID else { return }
                 if secureInputEnabled() { return }
                 if self.provider.currentID() == target { self.refresh(); return }
+                self.automaticSource = target
                 guard self.provider.select(target) else {
+                    self.automaticSource = nil
                     self.error = AppLocalization.localized("The selected input method is unavailable. Enable it in System Settings.")
                     return
                 }
+                if self.provider.currentID() == target { self.refresh(); return }
                 do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
             }
             self.refresh()
             if self.currentSourceID != target {
+                self.automaticSource = nil
                 self.error = AppLocalization.localized("The input method could not be switched. Try selecting it again.")
             }
         }

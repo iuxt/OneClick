@@ -548,6 +548,23 @@ final class ActionServiceTests {
         #expect(confirmation.confirmCalls.count == 1)
     }
 
+    @Test(arguments: ["ctx-sidebar", "ctx-container", "unknown"], [true, false])
+    func unrelatedSelectionsCannotBeDeleted(trigger: String, option: Bool) async throws {
+        let (dir, file) = try makeTempFile()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let permission = MockPermission()
+        permission.hasAccessResult = true
+        let confirmation = MockConfirmation()
+        let state = MockState()
+        state.actions = [.deleteDirect]
+        let service = ActionService(state: state, permission: permission, confirmation: confirmation)
+
+        await service.actionHandler(rid: "delete-direct", target: [file.path], trigger: trigger, optionKeyPressed: option)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(permission.accessChecks == 0)
+        #expect(confirmation.confirmCalls.isEmpty)
+    }
+
     @Test func optionClickSkipsConfirmation() async throws {
         let (dir, file) = try makeTempFile()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -665,6 +682,19 @@ final class ActionServiceTests {
             #expect(loaded.openApp == file.openApp)
             try service.save(AppConfigData(newFiles: [loaded]))
         }
+    }
+
+    @Test func visibilityActionsOnlyRunFromItemsAndContainerMenus() async {
+        #expect(FinderActionTargets.canSetHidden(trigger: .contextualItems))
+        #expect(FinderActionTargets.canSetHidden(trigger: .contextualContainer))
+        let permission = MockPermission()
+        let service = ActionService(state: MockState(), permission: permission, confirmation: MockConfirmation())
+        for trigger in [MenuTrigger.toolbar, .contextualSidebar] {
+            #expect(!FinderActionTargets.canSetHidden(trigger: trigger))
+            await service.hideFilesAndDirs(["/tmp/ignored"], trigger.rawValue)
+            await service.unhideFilesAndDirs(["/tmp/ignored"], trigger.rawValue)
+        }
+        #expect(permission.accessChecks == 0)
     }
 
     @Test func unhideProcessesAllSelectedItemsWithoutChangingTheirChildren() async throws {

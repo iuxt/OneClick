@@ -37,6 +37,73 @@ struct ConfigServiceSaveTests {
         )
     }
 
+    private final class FailingReader: ConfigFetching {
+        let context: ModelContext
+        var failOn: (any PersistentModel.Type)?
+
+        init(_ context: ModelContext) { self.context = context }
+
+        func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> [T] {
+            if failOn == T.self {
+                failOn = nil
+                throw CocoaError(.fileReadUnknown)
+            }
+            return try context.fetch(descriptor)
+        }
+    }
+
+    @Test func failedReloadPreservesEveryCategoryAndBlocksWritesUntilRetry() throws {
+        let (_, context) = try makeService()
+        let reader = FailingReader(context)
+        let service = ConfigService(modelContext: context, reader: reader)
+        try service.save(payload)
+        let state = AppState(configService: service)
+        let actions = state.actions.map(\.id)
+
+        for entity in [AppEntity.self, ActionEntity.self, NewFileTypeEntity.self, CommonDirEntity.self] as [any PersistentModel.Type] {
+            reader.failOn = entity
+            state.refresh()
+            #expect(state.loadError != nil)
+            #expect(state.apps.map(\.id) == ["zed-id"])
+            #expect(state.actions.map(\.id) == actions)
+            #expect(state.newFiles.map(\.id) == ["txt-id"])
+            #expect(state.cdirs.map(\.id) == ["desktop"])
+
+            state.setActionItemEnabled(rid: "copy-path", enabled: false)
+            #expect(throws: CocoaError.self) { try service.save(AppConfigData()) }
+            let fresh = ModelContext(context.container)
+            #expect(try fresh.fetchCount(FetchDescriptor<AppEntity>()) == 1)
+            #expect(try fresh.fetchCount(FetchDescriptor<NewFileTypeEntity>()) == 1)
+            #expect(try fresh.fetchCount(FetchDescriptor<CommonDirEntity>()) == 1)
+            #expect(try fresh.fetch(FetchDescriptor<ActionEntity>()).first { $0.id == "copy-path" }?.isEnabled == true)
+
+            state.refresh()
+            #expect(state.loadError == nil)
+            #expect(state.getActionItem(rid: "copy-path")?.enabled == true)
+        }
+        state.setActionItemEnabled(rid: "copy-path", enabled: false)
+        let fresh = ModelContext(context.container)
+        #expect(try fresh.fetch(FetchDescriptor<ActionEntity>()).first { $0.id == "copy-path" }?.isEnabled == false)
+    }
+
+    @Test func failedInitialLoadDoesNotPersistEmptyDefaultsOrPartialMigrations() throws {
+        let (seed, context) = try makeService()
+        try seed.save(payload)
+        let reader = FailingReader(context)
+        reader.failOn = CommonDirEntity.self
+        let state = AppState(configService: ConfigService(modelContext: context, reader: reader))
+        #expect(state.loadError != nil)
+        state.sync()
+        let fresh = ModelContext(context.container)
+        #expect(try fresh.fetchCount(FetchDescriptor<AppEntity>()) == 1)
+        #expect(try fresh.fetchCount(FetchDescriptor<ActionEntity>()) == 1)
+        #expect(try fresh.fetchCount(FetchDescriptor<DataVersion>()) == 0)
+        state.refresh()
+        #expect(state.loadError == nil)
+        #expect(state.apps.map(\.id) == ["zed-id"])
+        #expect(state.actions.count > 1)
+    }
+
     @Test func reorderingAndResettingGeneralActionsPreservesThePGPSetting() throws {
         let (service, _) = try makeService()
         var snapshot = payload
@@ -114,7 +181,7 @@ struct ConfigServiceSaveTests {
         try service.save(snapshot)
         #expect(app.showInToolbar)
         #expect(!context.hasChanges)
-        _ = service.load()
+        _ = try service.load()
         var changed = snapshot
         changed.apps[0].showInContextMenu = false
         try service.save(changed)
@@ -182,7 +249,7 @@ struct ConfigServiceSaveTests {
     @Test func existingConfigGetsNewActionsOnceAndKeepsDisabledChoices() throws {
         let (service, context) = try makeService()
         try service.save(payload)
-        let first = service.load()
+        let first = try service.load()
         #expect(first.actions.map(\.id) == [
             "copy-path", "checksum", "compress-zip", "compress-7z", "compress-targz", "extract", "compress",
             "compress-zip-separately", "compress-7z-separately",
@@ -192,7 +259,7 @@ struct ConfigServiceSaveTests {
         ])
         #expect(first.actions.dropFirst().allSatisfy { $0.enabled })
         #expect(first.actions.map(\.idx) == Array(first.actions.indices))
-        _ = service.load()
+        _ = try service.load()
         #expect(try context.fetch(FetchDescriptor<ActionEntity>()).count == first.actions.count)
 
         var disabled = first
@@ -200,7 +267,7 @@ struct ConfigServiceSaveTests {
             disabled.actions[index].enabled = false
         }
         try service.save(disabled)
-        #expect(service.load().actions.dropFirst().allSatisfy { !$0.enabled })
+        #expect(try service.load().actions.dropFirst().allSatisfy { !$0.enabled })
     }
 
     @Test func loadingRemovesEncryptedShortcutsAndPreservesOtherActions() throws {
@@ -220,7 +287,7 @@ struct ConfigServiceSaveTests {
         try service.save(saved)
 
         for _ in 0..<2 {
-            let loaded = service.load()
+            let loaded = try service.load()
             #expect(loaded.actions.map(\.id) == expected.map(\.id))
             #expect(loaded.actions.map(\.idx) == expected.map(\.idx))
             #expect(loaded.actions.map(\.enabled) == expected.map(\.enabled))

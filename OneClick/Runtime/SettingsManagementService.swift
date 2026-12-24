@@ -42,13 +42,10 @@ final class SettingsManagementService {
 
     private let config: ConfigService
     private let defaults: UserDefaults
-    private let templateDirectory: URL
 
-    init(config: ConfigService, defaults: UserDefaults = .group, templateDirectory: URL? = nil) {
+    init(config: ConfigService, defaults: UserDefaults = .group) {
         self.config = config
         self.defaults = defaults
-        self.templateDirectory = templateDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(Constants.templatesPath, isDirectory: true)
     }
 
     func export(_ snapshot: AppConfigData, to url: URL) async throws {
@@ -65,7 +62,8 @@ final class SettingsManagementService {
         let backup = try await SettingsBackupIO.read(url)
         var snapshot = try JSONDecoder().decode(AppConfigData.self, from: backup.configuration)
         try validate(snapshot, backup: backup)
-        let staging = templateDirectory.appendingPathComponent("import-\(UUID())", isDirectory: true)
+        snapshot.actions = ConfigService.migratedActions(snapshot.actions)
+        let staging = config.templateDirectory.appendingPathComponent("import-\(UUID())", isDirectory: true)
         do {
             let restored = try await SettingsBackupIO.restoreTemplates(backup.templates, in: staging)
             for index in snapshot.newFiles.indices { snapshot.newFiles[index].template = restored[snapshot.newFiles[index].id] }

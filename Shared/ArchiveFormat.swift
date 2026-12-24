@@ -13,6 +13,11 @@ nonisolated enum ArchiveFormat {
         return suffixes.first { name.hasSuffix("." + $0.lowercased()) }
     }
 
+    static func isCompressedTar(_ url: URL) -> Bool {
+        guard let suffix = suffix(for: url) else { return false }
+        return suffix.hasPrefix("tar.") || ["tgz", "tbz2", "tbz", "txz"].contains(suffix)
+    }
+
     static func extractionName(for url: URL) -> String {
         guard let suffix = suffix(for: url) else { return url.deletingPathExtension().lastPathComponent }
         let name = String(url.lastPathComponent.dropLast(suffix.count + 1))

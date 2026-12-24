@@ -62,7 +62,8 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
     }
 
     /// 待确认的点击事件 ack 计时器
-    private var pendingAckWorkItem: DispatchWorkItem?
+    private var pendingAcks = PendingClickAcks()
+    private var menuTooLarge = false
 
     // MARK: - Initialization
 
@@ -124,6 +125,13 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
             }
         }
 
+        messager.onMainMessage(.menuTooLarge) { [weak self] _ in
+            DispatchQueue.main.async { [weak self] in
+                self?.cachedMenuConfig = nil
+                self?.menuTooLarge = true
+            }
+        }
+
         // 处理主程序发送的 running 通知
         messager.onMainMessage(.running) { [weak self] data in
             guard let self = self else { return }
@@ -141,10 +149,9 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
         }
 
         // 点击事件确认：主程序已收到 click，取消 ack 超时提示
-        messager.onMainMessage(.actionAck) { [weak self] _ in
-            DispatchQueue.main.async {
-                self?.handleAck()
-            }
+        messager.onMainMessage(.actionAck) { [weak self] data in
+            guard let id = self?.messager.decode(data, as: UUID.self) else { return }
+            self?.pendingAcks.finish(id)
         }
     }
 
@@ -175,29 +182,26 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
             }
             return
         }
-        messager.sendClickEvent(event)
-        awaitAck()
-    }
-
-    /// 启动 ack 等待：主程序收到 click 后回 actionAck，超时未收到则提示操作可能未执行
-    private func awaitAck() {
-        pendingAckWorkItem?.cancel()
-        let work = DispatchWorkItem { [weak self] in
+        let id = UUID()
+        switch messager.sendClickEvent(event, id: id) {
+        case .queued:
+            pendingAcks.begin(id)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                guard let self, pendingAcks.finish(id) else { return }
+                showAlert(title: AppLocalization.localized("OneClick did not respond"),
+                          message: AppLocalization.localized("The operation may not have been executed. Please check that OneClick is running."))
+            }
+        case .tooLarge:
             Task { @MainActor in
-                self?.showAlert(
-                    title: AppLocalization.localized("OneClick did not respond"),
-                    message: AppLocalization.localized("The operation may not have been executed. Please check that OneClick is running.")
-                )
+                self.showAlert(title: AppLocalization.localized("Selection Too Large"),
+                               message: AppLocalization.localized("Select fewer items and try again. No items were sent."))
+            }
+        case .unavailable:
+            Task { @MainActor in
+                self.showAlert(title: AppLocalization.localized("OneClick is not running"),
+                               message: AppLocalization.localized("This action requires OneClick to be running. Please launch OneClick and try again."))
             }
         }
-        pendingAckWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: work)
-    }
-
-    /// 收到 ack，取消超时提示
-    private func handleAck() {
-        pendingAckWorkItem?.cancel()
-        pendingAckWorkItem = nil
     }
 
     @MainActor private func showAlert(title: String, message: String) {
@@ -222,6 +226,7 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
                 for app in apps { _ = AppPresets.simpleIcon(forAppPath: app.appURL) }
             }
         }
+        menuTooLarge = false
         cachedMenuConfig = config
         preloadIcons(for: config)
         logger.debug("Menu config cached: version=\(config.version), actions=\(config.actions.count), apps=\(config.apps.count)")
@@ -420,7 +425,8 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
                 appendOfflineHint(menu, offline: true)
             } else {
                 requestMenuConfig()
-                menu.addItem(withTitle: AppLocalization.localized("OneClick (loading...)"), action: nil, keyEquivalent: "")
+                let message = menuTooLarge ? "Menu too large. Disable some items in OneClick." : "OneClick (loading...)"
+                menu.addItem(withTitle: AppLocalization.localized(message), action: nil, keyEquivalent: "").isEnabled = false
             }
             return menu
         }
@@ -491,25 +497,23 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
         }
 
         // 构建新建文件菜单
-        do {
-            if config.newFilesCollapsed {
-                // 折叠：使用子菜单
-                let newFilesTitle = AppLocalization.localized("New File")
-                let newFilesSubMenu = NSMenu(title: newFilesTitle)
-                for newFile in config.newFiles {
-                    let item = makeNewFileItem(newFile)
-                    newFilesSubMenu.addItem(item)
-                }
-                let newFilesItem = NSMenuItem(title: newFilesTitle, action: nil, keyEquivalent: "")
-                newFilesItem.submenu = newFilesSubMenu
-                newFilesItem.image = MenuSymbolIcon.image(named: "doc.badge.plus")
-                menu.addItem(newFilesItem)
-            } else {
-                // 不折叠：直接显示菜单项
-                for newFile in config.newFiles {
-                    let item = makeNewFileItem(newFile)
-                    menu.addItem(item)
-                }
+        if config.showsNewFileSubmenu {
+            // 折叠：使用子菜单
+            let newFilesTitle = AppLocalization.localized("New File")
+            let newFilesSubMenu = NSMenu(title: newFilesTitle)
+            for newFile in config.newFiles {
+                let item = makeNewFileItem(newFile)
+                newFilesSubMenu.addItem(item)
+            }
+            let newFilesItem = NSMenuItem(title: newFilesTitle, action: nil, keyEquivalent: "")
+            newFilesItem.submenu = newFilesSubMenu
+            newFilesItem.image = MenuSymbolIcon.image(named: "doc.badge.plus")
+            menu.addItem(newFilesItem)
+        } else {
+            // 不折叠：直接显示菜单项
+            for newFile in config.newFiles {
+                let item = makeNewFileItem(newFile)
+                menu.addItem(item)
             }
         }
 
@@ -583,6 +587,9 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
         let item = NSMenuItem(title: action.name, action: #selector(handleActionClick(_:)), keyEquivalent: "")
         item.tag = hashForAction(action)
         item.target = self
+        // Another menu can be built before this item is invoked.
+        let trigger = getTriggerForMenuKind()
+        item.representedObject = trigger.rawValue
         // Replace the built-in copy icon for existing configurations too.
         let symbolName = action.id == Self.copyPathActionId && action.icon == "doc.on.doc"
             ? "rectangle.portrait.on.rectangle.portrait"
@@ -591,6 +598,14 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
         // 主程序离线时只有复制路径是快链路，其余动作需要主程序的授权与执行，置灰
         if !isHostAppRunning && action.id != Self.copyPathActionId {
             item.isEnabled = false
+        }
+        if action.id == Self.deleteDirectActionId {
+            let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+            item.isEnabled = isHostAppRunning && FinderActionTargets.canDelete(
+                trigger: trigger, hasSelection: !selected.isEmpty)
+        }
+        if action.id == "hide" || action.id == "unhide" {
+            item.isEnabled = isHostAppRunning && FinderActionTargets.canSetHidden(trigger: trigger)
         }
         if action.id == "checksum" {
             let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
@@ -687,8 +702,13 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
 
         // 获取选中的文件/目录
         let selectedItems = FIFinderSyncController.default().selectedItemURLs() ?? []
+        guard let rawTrigger = sender.representedObject as? String,
+              let trigger = MenuTrigger(rawValue: rawTrigger) else { return }
+        if (action.id == "hide" || action.id == "unhide") && !FinderActionTargets.canSetHidden(trigger: trigger) { return }
+        if action.id == Self.deleteDirectActionId,
+           !FinderActionTargets.canDelete(trigger: trigger, hasSelection: !selectedItems.isEmpty) { return }
         let itemPaths = FinderActionTargets.resolve(
-            trigger: getTriggerForMenuKind(), selected: selectedItems,
+            trigger: trigger, selected: selectedItems,
             container: FIFinderSyncController.default().targetedURL()
         )
         logger.info("[Action] selectedItemURLs 返回 \(selectedItems.count) 个文件: \(itemPaths)")
@@ -703,7 +723,7 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
             itemId: action.id,
             itemType: .action,
             target: itemPaths,
-            trigger: getTriggerForMenuKind(),
+            trigger: trigger,
             optionKeyPressed: action.id == Self.deleteDirectActionId && optionPressed
         )
         sendClickEvent(event)
@@ -803,9 +823,8 @@ class FinderSyncExt: FIFinderSync, @unchecked Sendable {
     }
 
     private func newFileTargetPaths() -> [String] {
-        if currentMenuKind == .contextualMenuForContainer,
-           let targetURL = FIFinderSyncController.default().targetedURL() {
-            return [targetURL.path]
+        if currentMenuKind == .contextualMenuForContainer || currentMenuKind == .contextualMenuForSidebar {
+            return FIFinderSyncController.default().targetedURL().map { [$0.path] } ?? []
         }
 
         let selectedItems = FIFinderSyncController.default().selectedItemURLs() ?? []

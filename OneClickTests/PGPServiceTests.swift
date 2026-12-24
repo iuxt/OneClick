@@ -114,6 +114,14 @@ struct PGPServiceTests {
         #expect(second.lastPathComponent == "message.txt (2).asc")
         #expect(try String(contentsOf: first, encoding: .utf8).hasPrefix("-----BEGIN PGP MESSAGE-----"))
 
+        #expect(PGPEncryptedFile.isCandidate(first))
+        #expect(!PGPEncryptedFile.isCandidate(source))
+        let grouped = await PGPEncryptedFile.group([first, second, exported])
+        #expect(grouped[true] == [first, second])
+        #expect(grouped[false] == [exported])
+        let armoredPreview = try await PGPService.inspectEncryptedFile(first, home: personalHome)
+        #expect(armoredPreview.report.canAttemptDecryption)
+
         let binaryJob = try #require(PGPEncryptionJob.make(files: [source], separately: true, format: .gpg).first)
         let encrypted = try await PGPService.encrypt(binaryJob, recipients: [id], home: recipientHome)
         let contentsBeforeInspection = Set(try FileManager.default.contentsOfDirectory(atPath: root.path))
@@ -147,6 +155,10 @@ struct PGPServiceTests {
         #expect(try Data(contentsOf: output) == Data(contentsOf: source))
         #expect(try FileManager.default.attributesOfItem(atPath: output.path)[.posixPermissions] as? Int == 0o600)
 
+        let armoredResult = try await PGPService.decrypt(first, passphrase: password, home: personalHome)
+        let armoredOutput = try #require(armoredResult.output)
+        #expect(try Data(contentsOf: armoredOutput) == Data(contentsOf: source))
+
         var corruptData = try Data(contentsOf: encrypted)
         corruptData[corruptData.count - 1] ^= 1
         let corruptFile = root.appendingPathComponent("corrupt.pgp")
@@ -177,6 +189,8 @@ struct PGPServiceTests {
             signingKey: signer, signingPassphrase: password
         ), home: recipientHome)
         #expect(try String(contentsOf: signature, encoding: .utf8).hasPrefix("-----BEGIN PGP SIGNATURE-----"))
+
+        #expect(!PGPEncryptedFile.matches(signature))
 
         let filePassword = "文件 password " + String(repeating: "x", count: 120)
         let symmetricFile = try await PGPService.protect(binaryJob, options: PGPProtectionOptions(password: filePassword), home: passwordHome)

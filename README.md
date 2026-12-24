@@ -23,7 +23,7 @@ An everyday Mac toolkit for Finder right-click actions, archive browsing and inp
 - [x] **Copy Path** — Copy the full path of selected files or folders to clipboard.
 - [x] **File Checksums** — Right-click selected files to calculate MD5, SHA1, and SHA256 with bounded multi-core parallelism, streaming reads, progress, cancellation, and copyable results. Available by default; toggle it in Settings → Right-click Tools → Common Actions.
 - [x] **Compress / Extract** — Right-click files or folders to create ZIP, 7Z, TAR.GZ, AES-256 encrypted ZIP, or encrypted 7Z archives. ZIP and 7Z can be created as one combined archive or one archive per selected item, with verified “compress and delete originals” variants. Extract ZIP, 7Z, RAR (including password-protected archives), TAR and other common formats into separate folders alongside the originals. Includes password prompts and retry, batch extraction, cancellation, automatic naming on collisions, and Show in Finder. Enable or disable each action in Settings → Archive Tools → Archive Menu. No Keka or Homebrew installation is required. See [archive support](docs/archives.md) for format and password details.
-- [x] **PGP Signing, Encryption and Decryption** — OneClick includes its own OpenPGP engine. In Settings → OpenPGP → Key Management, import public or private OpenPGP key files, or generate a key pair. To bring keys over from GnuPG, export them as OpenPGP key files and import those files in OneClick. OneClick stores its keyring in `~/Library/Application Support/OneClick/OpenPGP/`. Under Signing & Encryption, enable **Sign/Encrypt with PGP…** in Finder and choose the output format and file grouping. The dialog supports detached signatures and lets you combine signing, multiple recipients and password encryption in one output file. Under PGP File Associations, associate `.pgp` and `.gpg` to open the decryption window with a double-click. Click **Decrypt** to save the decrypted files beside the originals.
+- [x] **PGP Signing, Encryption and Decryption** — OneClick includes its own OpenPGP engine. In Settings → OpenPGP → Key Management, import public or private OpenPGP key files, or generate a key pair. To bring keys over from GnuPG, export them as OpenPGP key files and import those files in OneClick. OneClick stores its keyring in `~/Library/Application Support/OneClick/OpenPGP/`. Under Signing & Encryption, enable **Sign/Encrypt with PGP…** in Finder and choose the output format and file grouping. The dialog supports detached signatures and lets you combine signing, multiple recipients and password encryption in one output file. Under PGP File Associations, associate `.pgp` and `.gpg` to open the decryption window with a double-click. For ASCII-armored messages (`.asc`), choose **Signing & Encryption → Open Encrypted Files…**. Click **Decrypt** to save the decrypted files beside the originals.
 - [x] **Delete Direct** — Delete files or folders directly, bypassing Trash. OneClick asks for confirmation first; hold **Option** while choosing the action to skip it.
 - [x] **Hide / Unhide** — Toggle file visibility in Finder.
 - [x] **AirDrop** — Share files instantly via AirDrop.
@@ -41,9 +41,11 @@ OneClick uses a dual-process architecture:
 | Component | Description |
 |-----------|-------------|
 | **Main App** (`OneClick/`) | SwiftUI menu bar app — manages settings, state, and file operations |
-| **FinderSync Extension** (`FinderSyncExt/`) | Injected into Finder — renders custom context menu items |
+| **FinderSync Extension** (`FinderSyncExt/`) | Sandboxed extension that renders custom context menu items in Finder |
 
-Communication between the two processes uses `DistributedNotificationCenter`. Settings are persisted via SwiftData with a shared App Group container.
+The main app sends menu settings to the extension over an [authenticated Unix domain socket](docs/ipc-security.md).
+It stores menu items in SwiftData. Local builds use `~/Library/Application Support/OneClickLocal/`
+and provisioned builds use their App Group container.
 
 
 ## 📦 Installation
@@ -56,11 +58,12 @@ Download the `.dmg`, open it, and drag **OneClick** to your Applications folder.
 
 > **Note:** On first launch, enable OneClick under **System Settings → General → Login Items & Extensions → Extensions → Finder**. See [Finder menu troubleshooting](docs/oneclick-extension-records.md).
 
-When upgrading from v3.0.0 or earlier, export your settings from the existing
-app under **General → Settings Management** if that option is available. Install
-the new app manually, use **Import Settings** to restore the backup, and enable
-the new Finder extension. The new bundle and storage identifiers give this
-version a separate set of local preferences and database files.
+**Upgrading from v3.0.1 or earlier** to v3.0.2 or later requires a manual install.
+Before replacing the old app, export your settings and custom templates under
+**General → Settings Management** if available. The app identifier and database
+name changed in v3.0.2, so the new app uses separate preferences and storage.
+After installation, use **Import Settings** to restore the backup and enable
+the new Finder extension.
 
 ### Build from Source
 
@@ -130,7 +133,7 @@ settings. Running `./scripts/version.py` prints the version, as does `get`.
 
 | Requirement | Details |
 |-------------|---------|
-| **Folder Access** | Per-folder authorization for file operations (prompted automatically) |
+| **Folder Access** | The main app accesses files directly. File permissions and macOS privacy settings can restrict access when reading or writing. |
 | **Finder Extension** | Must be enabled in System Settings |
 
 ## 🔧 Development
@@ -147,9 +150,9 @@ xcodebuild -project OneClick.xcodeproj -scheme OneClick -configuration Release
 - **Swift 6.2** with full concurrency checking
 - **SwiftUI** for all UI components
 - **AppKit** for system integration only (NSWorkspace, NSPasteboard)
-- **SwiftData** for persistence with shared container
+- **SwiftData** for menu configuration
 - **FinderSync** framework for Finder extension
-- **DistributedNotificationCenter** for IPC
+- **Unix domain sockets** for authenticated IPC
 
 ### Publishing a Release
 

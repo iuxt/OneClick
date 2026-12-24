@@ -2,8 +2,19 @@ import Foundation
 
 nonisolated enum FinderActionTargets {
     static func resolve(trigger: MenuTrigger, selected: [URL], container: URL?) -> [String] {
-        if trigger == .contextualContainer { return container.map { [$0.path] } ?? [] }
+        // Finder can keep an unrelated window selection while targeting the sidebar.
+        if trigger == .contextualContainer || trigger == .contextualSidebar {
+            return container.map { [$0.path] } ?? []
+        }
         return selected.map(\.path)
+    }
+
+    static func canDelete(trigger: MenuTrigger, hasSelection: Bool) -> Bool {
+        hasSelection && (trigger == .contextualItems || trigger == .toolbar)
+    }
+
+    static func canSetHidden(trigger: MenuTrigger) -> Bool {
+        trigger == .contextualItems || trigger == .contextualContainer
     }
 
     static func openApp(trigger: MenuTrigger, selected: [URL], container: URL?) -> [String] {

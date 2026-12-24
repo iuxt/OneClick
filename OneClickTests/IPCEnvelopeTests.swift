@@ -3,6 +3,18 @@ import Testing
 @testable import OneClick
 
 struct IPCEnvelopeTests {
+    @Test func acknowledgementsAndTimeoutsConsumeOnlyTheirMatchingClick() throws {
+        let first = UUID(), second = UUID()
+        var pending = PendingClickAcks()
+        pending.begin(first)
+        pending.begin(second)
+        let response = IPCEnvelope(direction: .mainToExtension, action: "action-ack", payload: try JSONEncoder().encode(second))
+        let frame = try IPCInbox(direction: .mainToExtension).decode(JSONEncoder().encode(response))
+        let reply = try JSONDecoder().decode(UUID.self, from: #require(frame.payload))
+        let consumed = [UUID(), reply, second, first, first].map { pending.finish($0) }
+        #expect(consumed == [false, true, false, true, false])
+    }
+
     @Test func payloadAndIdentitySurviveAnAuthenticatedStreamAndReplayIsRejected() throws {
         let payload = Data("/tmp/literal%20%2F.txt".utf8)
         let frame = IPCEnvelope(direction: .extensionToMain, action: "click", payload: payload)

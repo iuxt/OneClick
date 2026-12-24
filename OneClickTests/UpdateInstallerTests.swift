@@ -1,9 +1,53 @@
+import AppKit
+import SwiftUI
 import CryptoKit
 import Foundation
 import Testing
 @testable import OneClick
 
 struct UpdateInstallerTests {
+    private final class TestChecker: GitHubReleaseChecker {
+        var result = UpdateCheckResult.upToDate
+        override func checkForUpdate(currentVersion: String, includePrereleases: Bool = false) async -> UpdateCheckResult {
+            result
+        }
+    }
+
+    @MainActor @Test func aboutPageActionStartsAManualUpdateCheck() async throws {
+        let checker = TestChecker(owner: "test", repo: "OneClick")
+        let manager = UpdateManager(owner: "test", repo: "OneClick", currentVersion: "1.0.0", checker: checker)
+        let about = AboutSettingsTabView(updateManager: manager)
+        let host = NSHostingView(rootView: about)
+        #expect(host.fittingSize.height > 0)
+        about.checkForUpdates()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !manager.showUpdateSheet && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(manager.showUpdateSheet && manager.isUpToDate)
+    }
+
+    @MainActor @Test func manualUpdateCheckPresentsResultsAndCanReopenDetails() async {
+        let checker = TestChecker(owner: "test", repo: "OneClick")
+        let manager = UpdateManager(owner: "test", repo: "OneClick", currentVersion: "1.0.0", checker: checker)
+        await manager.checkForUpdates(force: true)
+        #expect(manager.showUpdateSheet && manager.isUpToDate)
+        manager.dismissUpdateSheet()
+        checker.result = .failed("offline")
+        await manager.checkForUpdates(force: true)
+        #expect(manager.showUpdateSheet && !manager.isUpToDate)
+        #expect(manager.updateError == "offline")
+        checker.result = .updateAvailable(GitHubRelease(id: 1, tagName: "v2.0.0", name: "Test", body: "",
+                                                       draft: false, prerelease: false, publishedAt: Date(),
+                                                       assets: [], htmlUrl: ""))
+        await manager.checkForUpdates(force: true)
+        manager.dismissUpdateSheet()
+        #expect(!manager.showUpdateSheet)
+        manager.showUpdateDetails()
+        #expect(manager.showUpdateSheet && manager.availableUpdate?.version == "2.0.0")
+        #expect(manager.updateError == nil && !manager.isChecking)
+    }
+
     private let bundleIdentifier = "test.oneclick.update-install"
 
     private func temporaryDirectory() throws -> URL {

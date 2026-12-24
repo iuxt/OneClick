@@ -118,6 +118,7 @@ struct SettingsView: View {
     @State private var removal: SettingsRemoval?
     @State private var finderExtensionStatus: FinderExtensionStatus = .unknown
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var updateManager: UpdateManager
 
     init(initialTab: Tabs = .actions) {
         _selectedTab = State(initialValue: initialTab)
@@ -160,7 +161,7 @@ struct SettingsView: View {
         case .cdirs:
             CommonDirsSettingTabView(removal: $removal)
         case .about:
-            AboutSettingsTabView()
+            AboutSettingsTabView(updateManager: updateManager)
         }
     }
 
@@ -194,7 +195,20 @@ struct SettingsView: View {
                     }
                 }
                 .background(.primary.opacity(0.025))
-                if let removal {
+                .disabled(appState.loadError != nil)
+                .overlay {
+                    if let error = appState.loadError {
+                        ContentUnavailableView {
+                            Label(AppLocalization.localized("Settings could not be loaded"), systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button(AppLocalization.localized("Retry")) { appState.refresh() }
+                        }
+                        .background(.background)
+                    }
+                }
+                if let removal, appState.loadError == nil {
                     Divider()
                     HStack {
                         Text(String(format: AppLocalization.localized("Removed “%@”"), removal.name))
@@ -365,5 +379,6 @@ private struct SettingsNavigationButton<Label: View>: View {
 #Preview {
     SettingsView()
         .environmentObject(AppState.shared)
+        .environmentObject(UpdateManager(owner: "iuxt", repo: "OneClick", currentVersion: "0"))
         .frame(width: 960, height: 700)
 }

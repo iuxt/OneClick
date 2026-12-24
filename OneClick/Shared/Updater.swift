@@ -234,8 +234,8 @@ class UpdateManager: ObservableObject {
         return FileManager.default.fileExists(atPath: receiptPath)
     }
 
-    init(owner: String, repo: String, currentVersion: String) {
-        self.githubChecker = GitHubReleaseChecker(owner: owner, repo: repo)
+    init(owner: String, repo: String, currentVersion: String, checker: GitHubReleaseChecker? = nil) {
+        self.githubChecker = checker ?? GitHubReleaseChecker(owner: owner, repo: repo)
         self.preferences = UpdatePreferences()
         self.currentVersion = currentVersion
         self.owner = owner

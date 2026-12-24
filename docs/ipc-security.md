@@ -21,6 +21,9 @@ The host maintains a connection to each Finder extension process and broadcasts
 configuration/liveness updates to all of them. Extensions reconnect after a host
 restart and request current configuration. Blocking reads and writes run on
 background queues, writes have a timeout, and frame sizes are bounded to 4 MiB.
+The limit applies to the final encoded frame. Finder reports oversized selections
+without sending partial requests. Each click acknowledgement carries the click
+frame ID and goes back only to the connection that submitted it.
 Messages carry a version, direction, action, ID, creation time and payload in one
 frame. Receivers reject the wrong direction/version, messages older than 60
 seconds, messages more than five seconds in the future, and replayed IDs.

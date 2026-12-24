@@ -63,7 +63,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var pluginActivity = PeerActivity()
     var pluginRunning: Bool { pluginActivity.isActive() }
 
-    let messager = Messager.shared
+    private lazy var messager = Messager.shared
     private var openedFileDuringLaunch = false
 
     override init() {
@@ -151,11 +151,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             // Register message handlers using type-safe API
             logger.info("Registering message handlers")
-            messager.onExtensionMessage(.click) { [weak self] data in
-                guard let self = self else { return }
+            messager.onExtensionMessage(.click) { [weak self] data, request in
+                guard let self, let request else { return }
                 if let event: ClickEventPayload = messager.decode(data) {
                     // 确认收到，供扩展判断主程序可通信性（操作成败另议）
-                    messager.sendActionAck()
+                    messager.sendActionAck(for: request)
                     Task { @MainActor in
                         await self.handleClickEvent(event)
                     }
@@ -164,7 +164,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
 
-            messager.onExtensionMessage(.heartbeat) { [weak self] _ in
+            messager.onExtensionMessage(.heartbeat) { [weak self] _, _ in
                 guard let self = self else { return }
                 logger.debug("Received heartbeat from extension")
                 // Acknowledge every heartbeat without re-sending the menu configuration.
@@ -177,7 +177,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             // 处理 Extension 请求菜单配置
-            messager.onExtensionMessage(.requestConfig) { [weak self] _ in
+            messager.onExtensionMessage(.requestConfig) { [weak self] _, _ in
                 guard let self = self else { return }
                 logger.info("Received menu config request from extension")
                 self.sendMenuConfigurationUpdate()
@@ -212,6 +212,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard ProcessInfo.processInfo.environment["ONECLICK_TESTING"] != "1" else { return }
         InputMethodService.shared.stop()
         messager.sendQuitNotification()
         logger.info("applicationWillTerminate")
@@ -219,8 +220,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         openedFileDuringLaunch = true
-        let grouped = Dictionary(grouping: urls, by: PGPEncryptedFile.matches)
-        if let files = grouped[true] { PGPDecryptionWindowPresenter.shared.open(files) }
+        let grouped = Dictionary(grouping: urls, by: PGPEncryptedFile.isCandidate)
+        if let files = grouped[true] {
+            Task { await PGPDecryptionWindowPresenter.shared.openMessages(files) }
+        }
         for url in grouped[false] ?? [] { ArchiveBrowserPresenter.shared.open(url) }
     }
 

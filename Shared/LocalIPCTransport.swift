@@ -10,7 +10,7 @@ nonisolated final class LocalIPCTransport: @unchecked Sendable {
     private let socketURL: URL
     private let isServer: Bool
     private let verifyPeer: @Sendable (Int32) -> Bool
-    private let receive: @Sendable (Data) -> Void
+    private let receive: @Sendable (Data, UUID) -> Void
     private let connected: @Sendable () -> Void
     private let disconnected: @Sendable () -> Void
     private let lock = NSLock()
@@ -19,7 +19,7 @@ nonisolated final class LocalIPCTransport: @unchecked Sendable {
     private var connections: [UUID: Connection] = [:]
     private let logger = Logger(subsystem: SharedAppGroup.hostBundleIdentifier, category: "LocalIPC")
 
-    convenience init(isExtension: Bool, receive: @escaping @Sendable (Data) -> Void,
+    convenience init(isExtension: Bool, receive: @escaping @Sendable (Data, UUID) -> Void,
                      connected: @escaping @Sendable () -> Void,
                      disconnected: @escaping @Sendable () -> Void) throws {
         guard let directory = SharedAppGroup.containerURL else { throw POSIXError(.EACCES) }
@@ -35,7 +35,7 @@ nonisolated final class LocalIPCTransport: @unchecked Sendable {
     /// Explicit socket/verification injection supports transport tests without
     /// inspecting user credentials or communicating with the running app.
     init(socketURL: URL, isServer: Bool, verifyPeer: @escaping @Sendable (Int32) -> Bool,
-         receive: @escaping @Sendable (Data) -> Void, connected: @escaping @Sendable () -> Void = {},
+         receive: @escaping @Sendable (Data, UUID) -> Void, connected: @escaping @Sendable () -> Void = {},
          disconnected: @escaping @Sendable () -> Void = {}) {
         self.socketURL = socketURL.standardizedFileURL.resolvingSymlinksInPath()
         self.isServer = isServer
@@ -51,10 +51,19 @@ nonisolated final class LocalIPCTransport: @unchecked Sendable {
         }
     }
 
-    func send(_ data: Data) {
-        guard !data.isEmpty, data.count <= Self.maximumFrameSize else { return }
-        let peers = lock.withLock { Array(connections.values) }
+    enum SendResult: Equatable, Sendable { case queued, tooLarge, unavailable }
+
+    @discardableResult
+    func send(_ data: Data, to connectionID: UUID? = nil) -> SendResult {
+        guard data.count <= Self.maximumFrameSize else { return .tooLarge }
+        guard !data.isEmpty else { return .unavailable }
+        let peers = lock.withLock {
+            if let connectionID { return connections[connectionID].map { [$0] } ?? [] }
+            return Array(connections.values)
+        }
+        guard !peers.isEmpty else { return .unavailable }
         for peer in peers { peer.send(data) }
+        return .queued
     }
 
     func stop() {
@@ -230,7 +239,7 @@ nonisolated final class LocalIPCTransport: @unchecked Sendable {
             }
         }
 
-        func readMessages(_ receive: @Sendable (Data) -> Void) {
+        func readMessages(_ receive: @Sendable (Data, UUID) -> Void) {
             defer {
                 // Only the reader closes this descriptor. Other threads merely
                 // shut it down, so a concurrent send cannot use a recycled FD.
@@ -240,7 +249,7 @@ nonisolated final class LocalIPCTransport: @unchecked Sendable {
                 let length = header.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
                 guard length > 0, length <= LocalIPCTransport.maximumFrameSize,
                       let data = readExactly(Int(length)) else { return }
-                receive(data)
+                receive(data, id)
             }
         }
 

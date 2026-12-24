@@ -4,8 +4,31 @@ nonisolated enum PGPEncryptedFile {
     static let typeID = "com.iuxt.oneclick.openpgp-encrypted"
     static let extensions: Set<String> = ["pgp", "gpg"]
 
+    static func isCandidate(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        return url.isFileURL && (ext == "asc" || extensions.contains(ext))
+    }
+
     static func matches(_ url: URL) -> Bool {
-        url.isFileURL && extensions.contains(url.pathExtension.lowercased())
+        guard url.isFileURL else { return false }
+        let ext = url.pathExtension.lowercased()
+        if extensions.contains(ext) { return true }
+        // .asc also identifies public keys and detached signatures. Only route
+        // the armor header for messages to the decryption window.
+        guard ext == "asc" else { return false }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true,
+              let file = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? file.close() }
+        guard let header = try? file.read(upToCount: 64) else { return false }
+        return String(decoding: header, as: UTF8.self).split(whereSeparator: \.isNewline).first == "-----BEGIN PGP MESSAGE-----"
+    }
+
+    @concurrent
+    static func group(_ urls: [URL]) async -> [Bool: [URL]] {
+        Dictionary(grouping: urls, by: matches)
     }
 }
 

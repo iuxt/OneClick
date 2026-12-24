@@ -84,6 +84,56 @@ struct ArchiveBrowserTests {
         await #expect(throws: (any Error).self) { try await ArchiveBrowserService.verify(archive) }
     }
 
+    @Test func compressedTarVerificationRequiresValidInnerTar() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("sample.tar")
+        try Data("ordinary text".utf8).write(to: file)
+        let encoder = Process()
+        encoder.executableURL = URL(fileURLWithPath: "/usr/bin/bzip2")
+        encoder.arguments = ["-k", file.path]
+        try encoder.run()
+        encoder.waitUntilExit()
+        try #require(encoder.terminationStatus == 0)
+        let archive = file.appendingPathExtension("bz2")
+        await #expect(throws: (any Error).self) { try await ArchiveBrowserService.verify(archive) }
+        for suffix in ["tar.bz2", "tar.gz", "tar.xz", "tar.lzma", "tar.Z", "tbz", "tbz2", "tgz", "txz"] {
+            #expect(ArchiveFormat.isCompressedTar(root.appendingPathComponent("test." + suffix)))
+        }
+        #expect(!ArchiveFormat.isCompressedTar(root.appendingPathComponent("test.zip")))
+    }
+
+    @Test @MainActor func refreshDiscardsOldPreviewEvenWhenTheEntryIDIsUnchanged() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("notes.txt")
+        try Data("previous".utf8).write(to: file)
+        let archive = try await ArchiveService.perform(.init(operation: .zip, urls: [file]))
+        let model = ArchiveBrowserModel(url: archive)
+        defer { model.close() }
+        model.load()
+        try await waitUntil { !model.loading }
+        model.selection = try #require(model.entries.first?.id)
+        model.showPreview()
+        try await waitUntil { !model.previewing }
+        try #require(model.previewText == "previous")
+        let oldURL = try #require(model.previewURL)
+        try Data("new".utf8).write(to: file)
+        let replacement = try await ArchiveService.perform(.init(operation: .zip, urls: [file]))
+        try Data(contentsOf: replacement).write(to: archive, options: .atomic)
+        model.reload()
+        #expect(model.previewURL == nil)
+        try await waitUntil { !model.loading && !model.previewing }
+        #expect(model.previewText == "new")
+        #expect(model.previewURL != oldURL)
+        try Data("invalid".utf8).write(to: archive, options: .atomic)
+        model.reload()
+        try await waitUntil { !model.loading }
+        #expect(model.selection == nil)
+        #expect(model.previewURL == nil)
+        #expect(model.previewText == nil)
+    }
+
     @Test func verificationHonorsCancellationAndRejectsInvalidPasswords() async throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

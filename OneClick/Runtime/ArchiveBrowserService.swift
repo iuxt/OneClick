@@ -66,14 +66,44 @@ nonisolated enum ArchiveBrowserService {
             try validate(url, password: password)
             let data = try capture(url: url, arguments: ["l", "-slt", "-sccUTF-8", "-bd", "--", url.path],
                                    password: password, limit: 32 * 1_024 * 1_024, progress: progress)
-            let header = String(decoding: data, as: UTF8.self).components(separatedBy: "\n----------")[0]
-            guard let line = header.components(separatedBy: .newlines).first(where: { $0.hasPrefix("Volumes = ") }),
-                  let count = Int(line.dropFirst("Volumes = ".count)), (1...100_000).contains(count) else {
-                throw ArchiveBrowserError.invalidListing
-            }
-            let base = url.deletingPathExtension()
-            return (1...count).map { base.appendingPathExtension(String(format: "%03d", $0)) }
+            return try verifiedVolumes(url, listing: String(decoding: data, as: UTF8.self))
         } onCancel: { progress.cancel() }
+    }
+
+    // The Split reader counts every consecutive suffix, even a leftover part
+    // beyond the inner archive. Only delete if both readers and the files agree.
+    private static func verifiedVolumes(_ first: URL, listing: String) throws -> [URL] {
+        let failure = ArchiveSourceSnapshot.Failure.ambiguousVolumes
+        guard let end = listing.range(of: "\n----------") else { throw failure }
+        let header = listing[..<end.lowerBound].split(separator: "\n")
+        func values(_ key: String) -> [Substring] {
+            let prefix = key + " = "
+            return header.filter { $0.hasPrefix(prefix) }.map { $0.dropFirst(prefix.count) }
+        }
+
+        let base = first.deletingPathExtension()
+        let counts = values("Volumes")
+        let totals = values("Total Physical Size")
+        let sizes = values("Physical Size")
+        guard values("Type") == ["Split", Substring(base.pathExtension.lowercased())],
+              !header.contains("WARNINGS:"), values("Tail Size").isEmpty,
+              counts.count == 1, let count = Int(counts[0]), (1...100_000).contains(count),
+              totals.count == 1, let total = Int64(totals[0]), total > 0,
+              sizes.count == 2, Int64(sizes[1]) == total else { throw failure }
+
+        var remaining = total
+        var volumes: [URL] = []
+        for index in 1...count {
+            try Task.checkCancellation()
+            let part = base.appendingPathExtension(String(format: "%03d", index))
+            var info = stat()
+            guard lstat(part.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+                  info.st_size > 0, info.st_size <= remaining else { throw failure }
+            remaining -= info.st_size
+            volumes.append(part)
+        }
+        guard remaining == 0 else { throw failure }
+        return volumes
     }
 
     @concurrent

@@ -206,10 +206,13 @@ nonisolated struct ArchiveRequest: Sendable {
 nonisolated enum ArchiveError: LocalizedError, Equatable {
     case sourceDeletionFailed(output: URL, detail: String)
     case verificationFailed(String)
+    case protectedDirectory(String)
     case invalidSelection, notArchive, configurationRequired, passwordRequired, incorrectPassword, invalidPassword, invalidZIPPassword, encryptionNotSupported, invalidVolumeSize, splittingNotSupported, solidNotSupported, toolUnavailable, failed(String)
 
     var errorDescription: String? {
         switch self {
+        case .protectedDirectory(let path):
+            String(format: AppLocalization.localized("Protected system folders cannot be deleted: %@"), path)
         case .verificationFailed(let detail):
             AppLocalization.localized("Archive verification failed. No archive was saved.") + "\n" + detail
         case .sourceDeletionFailed(_, let detail):
@@ -491,10 +494,17 @@ nonisolated enum ArchiveService {
                 }
             }
 
+            var deletionError: Error?
             let sourceSnapshot: ArchiveSourceSnapshot?
             if request.operation == .extractAndDelete {
-                let sources = try await ArchiveBrowserService.sourceVolumes(first, password: password)
-                sourceSnapshot = try ArchiveSourceSnapshot(sources)
+                do {
+                    let sources = try await ArchiveBrowserService.sourceVolumes(first, password: password)
+                    sourceSnapshot = try ArchiveSourceSnapshot(sources)
+                } catch ArchiveSourceSnapshot.Failure.ambiguousVolumes {
+                    // Still extract and publish the output, but keep the entire set.
+                    sourceSnapshot = nil
+                    deletionError = ArchiveSourceSnapshot.Failure.ambiguousVolumes
+                }
             } else if request.deletesSourcesAfterSuccess {
                 sourceSnapshot = try ArchiveSourceSnapshot(request.urls)
             } else {
@@ -513,7 +523,7 @@ nonisolated enum ArchiveService {
             try fm.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             defer { try? fm.removeItem(at: staging) }
             if request.operation.isDiskImage {
-                return try createDiskImage(request, password: password, staging: staging,
+                return try createDiskImage(request, settings: settings, password: password, staging: staging,
                                            sourceSnapshot: sourceSnapshot, progress: progress)
             }
             var result: URL
@@ -540,7 +550,7 @@ nonisolated enum ArchiveService {
                 }
             } else {
                 useSevenZip = request.operation != .tarGzip
-                result = staging.appendingPathComponent(useSevenZip ? "archive." + request.operation.fileExtension : "archive")
+                result = staging.appendingPathComponent("archive." + request.operation.fileExtension)
                 name = request.urls.count == 1 ? first.lastPathComponent : AppLocalization.localized("Archive")
                 ext = request.windowsSelfExtracting ? ".exe" : "." + request.operation.fileExtension
                 // ./ also prevents bsdtar's special @archive syntax and options
@@ -586,7 +596,6 @@ nonisolated enum ArchiveService {
                 try verifyArchive(at: archive, operation: request.operation, password: password, progress: progress)
                 try Task.checkCancellation()
             }
-            var deletionError: Error?
             if let sourceSnapshot {
                 do {
                     if request.operation.isExtraction {
@@ -719,7 +728,27 @@ nonisolated enum ArchiveService {
             && name != "." && name != ".."
     }
 
-    private static func createDiskImage(_ request: ArchiveRequest, password: String?, staging: URL,
+    private static func excluded(_ patterns: [String], path: String, name: String) -> Bool {
+        patterns.contains { fnmatch($0, path, 0) == 0 || fnmatch($0, name, 0) == 0 }
+    }
+
+    private final class ImageCopyFilter: NSObject, FileManagerDelegate {
+        let patterns: [String]
+        let root: URL
+
+        init(patterns: [String], root: URL) {
+            self.patterns = patterns
+            self.root = root
+        }
+
+        func fileManager(_ fileManager: FileManager, shouldCopyItemAt srcURL: URL, to dstURL: URL) -> Bool {
+            let path = dstURL.pathComponents.dropFirst(root.pathComponents.count).joined(separator: "/")
+            return !ArchiveService.excluded(patterns, path: path, name: srcURL.lastPathComponent)
+        }
+    }
+
+    private static func createDiskImage(_ request: ArchiveRequest, settings: ArchiveCompressionSettings,
+                                       password: String?, staging: URL,
                                        sourceSnapshot: ArchiveSourceSnapshot?, progress: ArchiveProgress) throws -> URL {
         let fm = FileManager.default
         guard isValidVolumeName(request.volumeName), let first = request.urls.first else {
@@ -728,9 +757,15 @@ nonisolated enum ArchiveService {
         let parent = first.deletingLastPathComponent()
         let payload = staging.appendingPathComponent("contents", isDirectory: true)
         try fm.createDirectory(at: payload, withIntermediateDirectories: false)
-        for source in request.urls {
-            try Task.checkCancellation()
-            try fm.copyItem(at: source, to: payload.appendingPathComponent(source.lastPathComponent))
+        // Use a private manager so concurrent image jobs cannot share filters.
+        let copier = FileManager()
+        let filter = ImageCopyFilter(patterns: settings.exclusionPatterns, root: payload)
+        try withExtendedLifetime(filter) {
+            if !filter.patterns.isEmpty { copier.delegate = filter }
+            for source in request.urls {
+                try Task.checkCancellation()
+                try copier.copyItem(at: source, to: payload.appendingPathComponent(source.lastPathComponent))
+            }
         }
         let result = staging.appendingPathComponent("archive.dmg")
         let name = request.urls.count == 1 ? first.lastPathComponent : AppLocalization.localized("Archive")
@@ -816,10 +851,7 @@ nonisolated enum ArchiveService {
             while let url = next {
                 try Task.checkCancellation()
                 let path = String(url.path.dropFirst(prefix.count))
-                let excluded = exclusions.contains {
-                    fnmatch($0, path, 0) == 0 || fnmatch($0, url.lastPathComponent, 0) == 0
-                }
-                if excluded {
+                if excluded(exclusions, path: path, name: url.lastPathComponent) {
                     if url == source { break }
                     enumerator?.skipDescendants()
                 } else if let values = try? url.resourceValues(forKeys: keys) {
@@ -864,12 +896,15 @@ nonisolated enum ArchiveService {
             // Validate gzip's payload CRC as well as the enclosed TAR structure.
             try run(executable: URL(fileURLWithPath: "/usr/bin/gzip"), arguments: ["-t", "--", archive.path],
                     directory: directory, password: nil, progress: progress)
-            try Task.checkCancellation()
-            try run(executable: URL(fileURLWithPath: "/usr/bin/tar"), arguments: ["-tf", archive.path],
-                    directory: directory, password: nil, progress: progress)
         } else {
             try run(executable: sevenZipURL(), arguments: ["t", "-y", "-bsp1", "-bb0", "-sccUTF-8", "--", archive.path],
                     directory: directory, password: password, progress: progress)
+        }
+        // A valid outer compression stream can contain an unreadable TAR.
+        if operation == .tarGzip || ArchiveFormat.isCompressedTar(archive) {
+            try Task.checkCancellation()
+            try run(executable: URL(fileURLWithPath: "/usr/bin/tar"), arguments: ["-tf", archive.path],
+                    directory: directory, password: nil, progress: progress)
         }
     }
 

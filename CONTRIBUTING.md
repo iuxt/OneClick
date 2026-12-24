@@ -163,8 +163,8 @@ These are **hard constraints** from the project constitution:
 4. **Target macOS 15 Sequoia and above only** — no backward compatibility hacks.
 
 **Dual-Process Communication:**
-- Main app and FinderSync Extension communicate via `DistributedNotificationCenter`.
-- Message protocol is defined in `OneClick/Shared/Messager.swift`.
+- The main app and Finder Sync extension use an [authenticated Unix domain socket](docs/ipc-security.md).
+- See `Shared/LocalIPCTransport.swift` for the transport and `Shared/Messager.swift` for message handling.
 - Always handle `isHostAppOpen` state — don't block if the main app isn't running.
 
 ## Testing

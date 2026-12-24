@@ -53,7 +53,7 @@ struct ReviewRegressionTests {
         try ConfigService(modelContext: context).save(AppConfigData())
         let restarted = ModelContext(context.container)
         try SharedDataManager.initializeDefaultData(context: restarted)
-        let data = ConfigService(modelContext: restarted).load()
+        let data = try ConfigService(modelContext: restarted).load()
         #expect(data.apps.isEmpty && data.actions.isEmpty && data.newFiles.isEmpty && data.commonDirs.isEmpty)
         #expect(try restarted.fetchCount(FetchDescriptor<DataVersion>()) == 1)
     }
@@ -98,14 +98,14 @@ struct ReviewRegressionTests {
         context.insert(entity)
         try context.save()
         let service = ConfigService(modelContext: context)
-        #expect(service.load().commonDirs.first?.url.path == url.path)
+        #expect(try service.load().commonDirs.first?.url.path == url.path)
         #expect(entity.pathEncodingVersion == 1)
         #expect(!entity.migratePath())
-        var data = service.load()
+        var data = try service.load()
         let changedURL = url.appendingPathComponent("new %20 folder")
         data.commonDirs[0].url = changedURL
         try service.save(data)
-        #expect(ConfigService(modelContext: ModelContext(context.container)).load().commonDirs.first?.url.path == changedURL.path)
+        #expect(try ConfigService(modelContext: ModelContext(context.container)).load().commonDirs.first?.url.path == changedURL.path)
     }
 
     @Test func defaultDirectoriesUseRealHomeAndRepairOnlyOldDefaults() {
@@ -179,7 +179,7 @@ struct ReviewRegressionTests {
         }
         try context.save()
         let config = ConfigService(modelContext: context)
-        let upgraded = config.load()
+        let upgraded = try config.load()
         for id in ["docx", "pptx"] {
             #expect(upgraded.newFiles.first { $0.id == id }?.enabled == true)
         }
@@ -190,7 +190,7 @@ struct ReviewRegressionTests {
         let index = try #require(edited.newFiles.firstIndex { $0.id == "docx" })
         edited.newFiles[index].enabled = false
         try config.save(edited)
-        let restarted = ConfigService(modelContext: ModelContext(context.container)).load()
+        let restarted = try ConfigService(modelContext: ModelContext(context.container)).load()
         #expect(restarted.newFiles.first { $0.id == "docx" }?.enabled == false)
         #expect(restarted.newFiles.first { $0.id == "pptx" }?.enabled == true)
     }

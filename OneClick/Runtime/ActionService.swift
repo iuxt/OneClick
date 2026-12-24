@@ -281,8 +281,8 @@ final class ActionService {
     }
 
     private func setHidden(_ hidden: Bool, target: [String], trigger: String) async {
-        guard trigger == "ctx-items" || trigger == "ctx-container" else { return }
-        let container = trigger == "ctx-container"
+        guard let source = MenuTrigger(rawValue: trigger), FinderActionTargets.canSetHidden(trigger: source) else { return }
+        let container = source == .contextualContainer
         let targets = await FileActionWorker.inspect(container ? Array(target.prefix(1)) : target,
                                                      access: container ? .directory : .parent,
                                                      checkProtection: !container)
@@ -301,15 +301,8 @@ final class ActionService {
     func deleteFoldorFile(_ target: [String], _ trigger: String, optionKeyPressed: Bool = false) async {
         logger.info("---- deleteFoldorFile trigger:\(trigger) option:\(optionKeyPressed)")
 
-        if trigger == "ctx-container" {
-            let alert = NSAlert()
-            alert.messageText = AppLocalization.localized("Warning")
-            alert.informativeText = AppLocalization.localized("The current folder cannot be deleted. Please select files or subfolders instead.")
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: AppLocalization.localized("OK"))
-            alert.runModal()
-            return
-        }
+        guard let source = MenuTrigger(rawValue: trigger),
+              FinderActionTargets.canDelete(trigger: source, hasSelection: !target.isEmpty) else { return }
 
         let targets = await FileActionWorker.inspect(target, checkProtection: true)
         var authorized: [String] = []

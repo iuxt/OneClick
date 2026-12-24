@@ -6,7 +6,18 @@ final class PGPDecryptionWindowPresenter: NSObject, NSWindowDelegate {
     static let shared = PGPDecryptionWindowPresenter()
     private var windows: Set<NSWindow> = []
 
-    func open(_ files: [URL]) {
+    func openMessages(_ urls: [URL]) async {
+        let grouped = await PGPEncryptedFile.group(urls)
+        if let files = grouped[true] { open(files) }
+        if let unsupported = grouped[false] {
+            let alert = NSAlert()
+            alert.messageText = AppLocalization.localized("Choose a regular OpenPGP encrypted file.")
+            alert.informativeText = unsupported.map(\.lastPathComponent).joined(separator: "\n")
+            alert.runModal()
+        }
+    }
+
+    private func open(_ files: [URL]) {
         var seen = Set<URL>()
         let files = files.map(\.standardizedFileURL).filter { seen.insert($0).inserted }
         let window = NSWindow()

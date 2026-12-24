@@ -16,9 +16,72 @@ struct SettingsManagementTests {
         }
         let container = try ModelContainer(for: AppEntity.self, ActionEntity.self, NewFileTypeEntity.self, CommonDirEntity.self,
                                            BookmarkEntity.self, configurations: ModelConfiguration(url: root.appendingPathComponent("store.sqlite")))
-        let config = ConfigService(modelContext: ModelContext(container))
-        let service = SettingsManagementService(config: config, defaults: defaults, templateDirectory: root.appendingPathComponent("templates"))
+        let config = ConfigService(modelContext: ModelContext(container), templateDirectory: root.appendingPathComponent("templates"))
+        let service = SettingsManagementService(config: config, defaults: defaults)
         try await work(root, config, defaults, service)
+    }
+
+    @Test(arguments: [0, 1, 2], [true, false])
+    func newFileMenuOmitsEmptySubmenus(enabled: Int, folded: Bool) async throws {
+        try await withFixture { _, config, defaults, _ in
+            let state = AppState(configService: config, menuDefaults: defaults)
+            state.foldNewFileMenu = folded
+            state.newFiles = Array(NewFile.all.prefix(3))
+            for index in state.newFiles.indices { state.newFiles[index].enabled = index < enabled }
+            let menu = MenuService().buildConfig(from: state)
+            #expect(menu.newFiles.map(\.id) == state.newFiles.prefix(enabled).map(\.id))
+            #expect(menu.showsNewFileSubmenu == (folded && enabled > 0))
+        }
+    }
+
+    @Test func menuPreferencesReflectRestoreAndResetWithoutRelaunch() async throws {
+        try await withFixture { root, config, defaults, manager in
+            let state = AppState(configService: config, menuDefaults: defaults)
+            let menu = MenuService()
+            let backup = root.appendingPathComponent("preferences.plist")
+            let initial = try manager.reset()
+            state.applyConfiguration(initial)
+            state.foldAppsMenu = true
+            state.foldActionsMenu = true
+            state.foldArchivesMenu = true
+            state.foldNewFileMenu = false
+            state.foldCommonDirMenu = false
+            state.showCommonDirs = true
+            state.appIconStyle = 2
+            try await manager.export(initial, to: backup)
+            state.applyConfiguration(try manager.reset())
+            let reset = menu.buildConfig(from: state)
+            #expect(!reset.appsCollapsed && !reset.actionsCollapsed && !reset.archivesCollapsed)
+            #expect(reset.newFilesCollapsed && reset.commonDirsCollapsed)
+            #expect(reset.commonDirs.isEmpty)
+            #expect(reset.iconStyle == RCAppIconStyle.simple.rawValue)
+            #expect(defaults.object(forKey: "foldNewFileMenu") == nil)
+            state.applyConfiguration(try await manager.restore(from: backup))
+            let restored = menu.buildConfig(from: state)
+            #expect(restored.appsCollapsed && restored.actionsCollapsed && restored.archivesCollapsed)
+            #expect(!restored.newFilesCollapsed && !restored.commonDirsCollapsed)
+            #expect(restored.commonDirs.count == initial.commonDirs.count)
+            #expect(restored.iconStyle == 2)
+        }
+    }
+
+    @Test func oldBackupMigratesBeforeTheFirstMenuAndNewActionsCanBeDisabled() async throws {
+        try await withFixture { root, config, defaults, manager in
+            let file = root.appendingPathComponent("legacy.plist")
+            var legacy = RCAction.all.filter { $0.id != RCAction.pgpEncryptID }
+            legacy[0].enabled = false
+            for i in legacy.indices { legacy[i].idx = i }
+            try await manager.export(AppConfigData(actions: legacy), to: file)
+            let state = AppState(configService: config, menuDefaults: defaults)
+            state.applyConfiguration(try await manager.restore(from: file))
+            #expect(state.actions.map(\.id) == legacy.map(\.id) + [RCAction.pgpEncryptID])
+            #expect(state.actions.first?.enabled == false)
+            #expect(state.getActionItem(rid: RCAction.pgpEncryptID)?.enabled == true)
+            state.setActionItemEnabled(rid: RCAction.pgpEncryptID, enabled: false)
+            let reloaded = try config.load()
+            #expect(reloaded.actions.map(\.id) == state.actions.map(\.id))
+            #expect(reloaded.actions.last?.enabled == false)
+        }
     }
 
     @Test func backupRoundTripIncludesTemplatesAppOptionsAndInputMethodRules() async throws {
@@ -68,7 +131,7 @@ struct SettingsManagementTests {
             let restoredPackage = try #require(restored.newFiles.last?.template)
             #expect(try String(contentsOf: restoredPackage.appendingPathComponent("index"), encoding: .utf8) == "package contents")
             #expect(FileManager.default.fileExists(atPath: restoredPackage.appendingPathComponent("empty").path))
-            let persisted = config.load()
+            let persisted = try config.load()
             #expect(persisted.newFiles.first?.template == restoredTemplate)
             #expect(persisted.commonDirs.map(\.id) == ["z", "a"])
             #expect(persisted.actions.first?.enabled == false)
@@ -79,6 +142,108 @@ struct SettingsManagementTests {
             #expect(!defaults.bool(forKey: PGPOutputFormat.separateFilesKey))
             #expect(try JSONDecoder().decode(InputMethodConfiguration.self, from: #require(defaults.data(forKey: InputMethodService.storageKey))) == input)
             #expect(defaults.string(forKey: "unrelated-cache") == "keep me")
+
+            let sibling = restoredPackage.deletingLastPathComponent().appendingPathComponent("unrelated")
+            try Data("keep sibling".utf8).write(to: sibling)
+            let state = AppState(configService: config, menuDefaults: defaults)
+            state.applyConfiguration(persisted)
+            state.resetFiletypeItems()
+            #expect(!FileManager.default.fileExists(atPath: restoredPackage.path))
+            #expect(!FileManager.default.fileExists(atPath: restoredTemplate.path))
+            #expect(try String(contentsOf: sibling, encoding: .utf8) == "keep sibling")
+            #expect(try String(contentsOf: package.appendingPathComponent("index"), encoding: .utf8) == "package contents")
+        }
+    }
+
+    @Test func repeatedRestoreAndResetReclaimOnlyUnreferencedTemplateCopies() async throws {
+        try await withFixture { root, config, defaults, service in
+            let fm = FileManager.default
+            let original = root.appendingPathComponent("original.txt")
+            try Data("keep".utf8).write(to: original)
+            var a = NewFile.txt, b = NewFile.md
+            a.template = original
+            b.template = original
+            let snapshot = AppConfigData(newFiles: [a, b])
+            try config.save(snapshot)
+            let backup = root.appendingPathComponent("templates.plist")
+            try await service.export(snapshot, to: backup)
+            let first = try await service.restore(from: backup)
+            let firstBatch = try #require(first.newFiles.first?.template).deletingLastPathComponent()
+            _ = try config.load() // Exercise reconciliation without a cached snapshot.
+            let second = try await service.restore(from: backup)
+            #expect(!fm.fileExists(atPath: firstBatch.path))
+            let shared = try #require(second.newFiles.first?.template)
+            let other = try #require(second.newFiles.last?.template)
+            let batch = shared.deletingLastPathComponent()
+            #expect(try String(contentsOf: shared, encoding: .utf8) == "keep")
+            #expect(fm.fileExists(atPath: other.path))
+
+            let state = AppState(configService: config, menuDefaults: defaults)
+            state.applyConfiguration(second)
+            state.newFiles[1].template = shared
+            state.newFiles[1].enabled = false
+            state.sync()
+            #expect(!fm.fileExists(atPath: other.path))
+            state.deleteNewFile(id: a.id)
+            #expect(fm.fileExists(atPath: shared.path))
+            state.deleteNewFile(id: b.id)
+            #expect(!fm.fileExists(atPath: batch.path))
+
+            let last = try await service.restore(from: backup)
+            let lastBatch = try #require(last.newFiles.first?.template).deletingLastPathComponent()
+            _ = try service.reset()
+            #expect(!fm.fileExists(atPath: lastBatch.path))
+            #expect(try String(contentsOf: original, encoding: .utf8) == "keep")
+        }
+    }
+
+    @Test func failedRestoreDiscardsStagingAndKeepsCommittedTemplates() async throws {
+        final class FailedRead: ConfigFetching {
+            func fetch<T: PersistentModel>(_ descriptor: FetchDescriptor<T>) throws -> [T] {
+                throw CocoaError(.fileReadUnknown)
+            }
+        }
+        try await withFixture { root, config, defaults, service in
+            let original = root.appendingPathComponent("original.txt")
+            try Data("keep".utf8).write(to: original)
+            var file = NewFile.txt
+            file.template = original
+            let backup = root.appendingPathComponent("settings.plist")
+            try await service.export(AppConfigData(newFiles: [file]), to: backup)
+            let first = try await service.restore(from: backup)
+            let current = try #require(first.newFiles.first?.template)
+            let blocked = ConfigService(modelContext: config.modelContext, reader: FailedRead(),
+                                        templateDirectory: config.templateDirectory)
+            #expect(throws: CocoaError.self) { try blocked.load() }
+            let manager = SettingsManagementService(config: blocked, defaults: defaults)
+            await #expect(throws: CocoaError.self) { try await manager.restore(from: backup) }
+            #expect(try config.load().newFiles.first?.template == current)
+            #expect(try String(contentsOf: current, encoding: .utf8) == "keep")
+            let batches = try FileManager.default.contentsOfDirectory(atPath: config.templateDirectory.path)
+            #expect(batches == [current.deletingLastPathComponent().lastPathComponent])
+        }
+    }
+
+    @Test func templateCleanupSkipsForeignPathsAndSymlinkedBatches() async throws {
+        try await withFixture { root, config, _, _ in
+            let fm = FileManager.default
+            let external = root.appendingPathComponent("import-\(UUID())")
+            let linked = config.templateDirectory.appendingPathComponent("import-\(UUID())")
+            let unmanaged = config.templateDirectory.appendingPathComponent("import-manual")
+            try fm.createDirectory(at: external, withIntermediateDirectories: true)
+            try fm.createDirectory(at: unmanaged, withIntermediateDirectories: true)
+            try fm.createSymbolicLink(at: linked, withDestinationURL: external)
+            let filename = UUID().uuidString
+            let paths = [external, linked, unmanaged].map { $0.appendingPathComponent(filename) }
+            for path in [paths[0], paths[2]] { try Data("keep".utf8).write(to: path) }
+            let files = zip(NewFile.all, paths).map { file, url in
+                var file = file
+                file.template = url
+                return file
+            }
+            try config.save(AppConfigData(newFiles: files))
+            try config.save(AppConfigData())
+            for path in paths { #expect(try String(contentsOf: path, encoding: .utf8) == "keep") }
         }
     }
 
@@ -100,7 +265,7 @@ struct SettingsManagementTests {
             backup.templates["evil"] = SettingsBackup.Template(isDirectory: true, directories: [], files: ["../escape": Data()])
             try PropertyListEncoder().encode(backup).write(to: url)
             await #expect(throws: SettingsBackupError.self) { try await service.restore(from: url) }
-            #expect(config.load().apps.map(\.id) == ["keep"])
+            #expect(try config.load().apps.map(\.id) == ["keep"])
             #expect(defaults.bool(forKey: "foldAppsMenu"))
             #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("escape").path))
         }
@@ -139,7 +304,7 @@ struct SettingsManagementTests {
             let reset = try service.reset()
             #expect(reset.actions.map(\.id) == RCAction.all.map(\.id))
             #expect(reset.newFiles.map(\.id) == NewFile.all.map(\.id))
-            #expect(!config.load().apps.contains { $0.id == "custom" })
+            #expect(try !config.load().apps.contains { $0.id == "custom" })
             #expect(defaults.object(forKey: "foldAppsMenu") == nil)
             #expect(defaults.string(forKey: "unrelated-cache") == "keep")
             #expect(try config.modelContext.fetch(FetchDescriptor<BookmarkEntity>()).count == 1)

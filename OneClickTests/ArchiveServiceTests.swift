@@ -2,6 +2,30 @@ import Foundation
 import Testing
 @testable import OneClick
 
+// Archive workers can occupy the cooperative pool for an entire short-lived
+// phase. Observe and act on a dedicated thread before resuming the test.
+nonisolated func duringArchivePhase(_ isActive: @escaping @Sendable () -> Bool,
+                                    perform: @escaping @Sendable () throws -> Void) async throws -> Bool {
+    try await withCheckedThrowingContinuation { continuation in
+        Thread.detachNewThread {
+            let deadline = ContinuousClock.now + .seconds(15)
+            while !isActive() {
+                guard ContinuousClock.now < deadline else {
+                    continuation.resume(returning: false)
+                    return
+                }
+                Thread.sleep(forTimeInterval: 0.001)
+            }
+            do {
+                try perform()
+                continuation.resume(returning: true)
+            } catch {
+                continuation.resume(throwing: error)
+            }
+        }
+    }
+}
+
 struct ArchiveServiceTests {
     @Test func tarProducerFailureDoesNotPublishAnEmptyGzipArchive() async throws {
         let root = try temporaryDirectory()
@@ -594,14 +618,9 @@ struct ArchiveServiceTests {
             try await ArchiveService.perform(ArchiveRequest(operation: operation, urls: [source], volumeSize: split ? 65_536 : nil),
                                              password: operation.isEncryptedCompression ? "test-password" : nil, progress: progress)
         }
-        // 7-Zip can buffer its output until completion. Observe the live child
-        // instead of waiting for text that may arrive after the archive is done.
-        for _ in 0..<200 {
-            if progress.isRunning { break }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        #expect(progress.isRunning)
-        worker.cancel()
+        defer { worker.cancel() }
+        let cancelledWhileRunning = try await duringArchivePhase({ progress.isRunning }) { worker.cancel() }
+        try #require(cancelledWhileRunning)
         await #expect(throws: CancellationError.self) { try await worker.value }
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["large"])
     }

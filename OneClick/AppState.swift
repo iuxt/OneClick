@@ -26,27 +26,49 @@ class AppState: ObservableObject, ActionStateProviding {
     @Published var cdirs: [CommonDir] = []
     @Published var inExt: Bool
 
-    // 折叠开关状态 - 每个分类独立控制
-    //
-    // 全部存在 App Group 里，和 showMenuBarExtra 一致，全项目只剩一个 store。
-    // 注意收益仅止于"不再有两个 store"：扩展并不读这些键，它拿到的是 MenuService
-    // 算好的 MenuConfigPayload，所以这不是功能性改进，别高估它。
-    //
-    // 它们原本在 UserDefaults.standard，靠 init 里那一次 migrateLayoutToggles 搬过来。
-    @AppStorage("foldAppsMenu", store: .group) var foldAppsMenu: Bool = false
-    @AppStorage("foldActionsMenu", store: .group) var foldActionsMenu: Bool = false
-    @AppStorage("foldArchivesMenu", store: .group) var foldArchivesMenu: Bool = false
-    @AppStorage("foldNewFileMenu", store: .group) var foldNewFileMenu: Bool = true
-    @AppStorage("foldCommonDirMenu", store: .group) var foldCommonDirMenu: Bool = true
-    // 常用文件夹总开关（默认关闭）
-    @AppStorage("showCommonDirs", store: .group) var showCommonDirs: Bool = false
+    // Read the same store that restore/reset writes. AppStorage outside a View
+    // can retain a stale value after an external change to UserDefaults.
+    private let menuDefaults: UserDefaults
 
-    /// 应用图标样式：0=无图标 1=简单图标（默认） 2=原始图标。
-    /// 存在 App Group 里，扩展通过 MenuConfigPayload.iconStyle 拿到。
-    @AppStorage("appIconStyle", store: .group) var appIconStyle: Int = RCAppIconStyle.simple.rawValue
+    private func setMenuPreference(_ value: Any, forKey key: String) {
+        objectWillChange.send()
+        menuDefaults.set(value, forKey: key)
+    }
 
-    // 菜单栏显示走 OneClickApp / GeneralSettingsTabView 里的那份（store: .group）。
-    // 这里曾有一份重复声明，没有任何地方读它；两份 store 不同，留着就是个陷阱。
+    var foldAppsMenu: Bool {
+        get { menuDefaults.object(forKey: "foldAppsMenu") as? Bool ?? false }
+        set { setMenuPreference(newValue, forKey: "foldAppsMenu") }
+    }
+
+    var foldActionsMenu: Bool {
+        get { menuDefaults.object(forKey: "foldActionsMenu") as? Bool ?? false }
+        set { setMenuPreference(newValue, forKey: "foldActionsMenu") }
+    }
+
+    var foldArchivesMenu: Bool {
+        get { menuDefaults.object(forKey: "foldArchivesMenu") as? Bool ?? false }
+        set { setMenuPreference(newValue, forKey: "foldArchivesMenu") }
+    }
+
+    var foldNewFileMenu: Bool {
+        get { menuDefaults.object(forKey: "foldNewFileMenu") as? Bool ?? true }
+        set { setMenuPreference(newValue, forKey: "foldNewFileMenu") }
+    }
+
+    var foldCommonDirMenu: Bool {
+        get { menuDefaults.object(forKey: "foldCommonDirMenu") as? Bool ?? true }
+        set { setMenuPreference(newValue, forKey: "foldCommonDirMenu") }
+    }
+
+    var showCommonDirs: Bool {
+        get { menuDefaults.object(forKey: "showCommonDirs") as? Bool ?? false }
+        set { setMenuPreference(newValue, forKey: "showCommonDirs") }
+    }
+
+    var appIconStyle: Int {
+        get { menuDefaults.object(forKey: "appIconStyle") as? Int ?? RCAppIconStyle.simple.rawValue }
+        set { setMenuPreference(newValue, forKey: "appIconStyle") }
+    }
 
     /// 配置持久化服务
     let configService: ConfigService
@@ -79,10 +101,10 @@ class AppState: ObservableObject, ActionStateProviding {
         }
     }
 
-    init(inExt: Bool = false, configService: ConfigService? = nil) {
+    init(inExt: Bool = false, configService: ConfigService? = nil, menuDefaults: UserDefaults? = nil) {
         self.configService = configService ?? ConfigService()
-        // Before anything reads the switches above.
-        Self.migrateLayoutToggles(from: .standard, to: .group)
+        self.menuDefaults = menuDefaults ?? .group
+        if menuDefaults == nil { Self.migrateLayoutToggles(from: .standard, to: self.menuDefaults) }
         self.inExt = inExt
         // SharedDataManager commits defaults before exposing its container.
         refresh()
@@ -233,8 +255,16 @@ class AppState: ObservableObject, ActionStateProviding {
         persist()
     }
 
+    @Published private(set) var loadError: String?
+
     @MainActor func refresh() {
-        applyConfiguration(configService.load())
+        do {
+            applyConfiguration(try configService.load())
+            loadError = nil
+        } catch {
+            loadError = error.localizedDescription
+            logger.error("Could not load settings: \(error.localizedDescription)")
+        }
     }
 
     /// Apply a snapshot only after SettingsManagementService has committed it.
@@ -280,6 +310,7 @@ class AppState: ObservableObject, ActionStateProviding {
     /// settings window to show, and is logged at `.error`.
     @MainActor
     private func persist() {
+        guard loadError == nil else { return }
         reindexMenuItems()
         do {
             try configService.save(AppConfigData(apps: apps, actions: actions, newFiles: newFiles, commonDirs: cdirs))

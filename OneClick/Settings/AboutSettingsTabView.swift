@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct AboutSettingsTabView: View {
+    @ObservedObject var updateManager: UpdateManager
+
+    func checkForUpdates() {
+        Task { await updateManager.checkForUpdates(force: true) }
+    }
+
     var body: some View {
         SettingsSection {
             HStack(alignment: .center, spacing: 20) {
@@ -19,6 +25,13 @@ struct AboutSettingsTabView: View {
                     Text(appLocalized: "A home for the tools that make everyday work on your Mac easier.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button(AppLocalization.localized("Check for Updates"), action: checkForUpdates)
+                            .disabled(updateManager.isChecking || updateManager.isDownloading)
+                        if updateManager.availableUpdate != nil {
+                            Button(AppLocalization.localized("View Details…")) { updateManager.showUpdateDetails() }
+                        }
+                    }
                 }
                 Spacer(minLength: 0)
             }

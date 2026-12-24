@@ -128,6 +128,10 @@ final class ArchiveBrowserModel: ObservableObject {
     func load(password: String? = nil) {
         guard !closed, !verifying, !extracting, !dragExtracting else { return }
         task?.cancel()
+        previewTask?.cancel()
+        previewing = false
+        previewError = nil
+        clearPreview()
         self.password = password
         clearVerificationResult()
         clearExtractionError()
@@ -153,6 +157,11 @@ final class ArchiveBrowserModel: ObservableObject {
                    [.passwordRequired, .incorrectPassword, .invalidPassword].contains(archiveError) { needsPassword = true }
             }
             loading = false
+            if error != nil || selectedEntry == nil {
+                selection = nil
+            } else {
+                showPreview()
+            }
             if error == nil, verificationNeedsPassword, password != nil { verify() }
         }
     }
@@ -187,7 +196,7 @@ final class ArchiveBrowserModel: ObservableObject {
     }
 
     func showPreview() {
-        guard !closed else { return }
+        guard !closed, !loading, error == nil else { return }
         previewTask?.cancel()
         previewError = nil
         guard let entry = selectedEntry, !entry.isDirectory else {
@@ -276,7 +285,8 @@ final class ArchiveBrowserModel: ObservableObject {
             do {
                 try await ArchiveBrowserService.verify(url, password: password)
                 try Task.checkCancellation()
-                verificationPassed = true
+                if let error { verificationError = error }
+                else { verificationPassed = true }
             } catch is CancellationError {
                 // Closing the browser cancels the archive test process.
             } catch {
@@ -383,6 +393,7 @@ struct ArchiveBrowserView: View {
         }
         .onChange(of: model.selection) { model.showPreview() }
         .quickLookPreview($quickLookURL)
+        .onChange(of: model.loading) { if model.loading { quickLookURL = nil } }
     }
 
     private var header: some View {

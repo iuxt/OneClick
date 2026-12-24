@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct PGPSettingsView: View {
     @EnvironmentObject private var appState: AppState
@@ -25,6 +26,21 @@ struct PGPSettingsView: View {
             }
             SettingsRow {
                 SettingsSwitch("Encrypt each file separately by default", isOn: $separately)
+            }
+        }
+
+        SettingsSection("PGP Decryption") {
+            SettingsRow {
+                Button(AppLocalization.localized("Open Encrypted Files…")) {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = ["pgp", "gpg", "asc"].compactMap { UTType(filenameExtension: $0) }
+                    panel.allowsMultipleSelection = true
+                    panel.canChooseDirectories = false
+                    panel.begin { result in
+                        guard result == .OK else { return }
+                        Task { await PGPDecryptionWindowPresenter.shared.openMessages(panel.urls) }
+                    }
+                }
             }
         }
 

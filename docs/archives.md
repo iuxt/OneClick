@@ -18,7 +18,10 @@ archive and that the source tree has not changed since compression began. If
 exclusions omit any source, or coverage cannot be confirmed, the archive is kept
 and the entire original selection is retained with an explanation. Changed
 sources also stop deletion. Source directories are removed only when empty, so
-new files appearing during deletion are not recursively removed.
+new files appearing during deletion are not recursively removed. If a selected
+folder is protected or contains a protected folder, OneClick keeps the entire
+selection and reports why deletion was skipped.
+
 Select archives
 and choose **Extract Here** to extract each into its own folder beside the archive.
 Choose **Auto Extract** to skip that extra folder when the archive contains just
@@ -30,9 +33,10 @@ contents have been extracted successfully. Failed or cancelled extraction keeps
 the original archive. Password prompts and batch processing work the same way as
 **Extract Here**. If deletion fails, the extracted folder remains available and
 the window displays the deletion error.
-For `.zip.001` and `.7z.001`, successful deletion removes the complete set of
-volumes reported by the archive reader. Orphaned numbered files outside that set
-are left alone; changed volumes stop deletion.
+For `.zip.001` and `.7z.001`, OneClick checks that the volume sizes add up to
+the exact size of the archive inside them. If an extra numbered file follows
+the last volume, or the set cannot be verified, OneClick keeps all the originals
+and reports the problem. Files beyond a gap in the numbering are left alone.
 In Settings → Archive Tools → Archive Menu, choose which actions appear, reorder
 them, or collapse them into a submenu. Restore Defaults resets these choices
 and expands the menu. The separate Compression page resets only compression
@@ -47,16 +51,16 @@ The operation window shows current activity, errors, and a
 Successful operations close automatically, including when **Verify After
 Compression** is enabled. Verification failures keep the window open to show the
 error; click **Done** to close it.
-Closing the window cancels unfinished work. Folder authorization uses OneClick's
-existing bookmark service.
-Cancelling authorization never produces a partially selected compression archive.
+Closing the window cancels unfinished work. OneClick reads source files and
+writes output directly. If access fails, check file permissions and macOS
+privacy settings for the source and destination.
 
 ## Compression exclusions and CPU threads
 
 In Settings → Archive Tools → Compression, enable **Exclude matching files** and
 edit the **Exclusion List**, one file or folder name pattern per line. Patterns
 such as `.DS_Store`, `node_modules` and `*.tmp` apply at every folder level,
-including explicitly selected items. Matching folders and their contents are
+including explicitly selected items and the contents of DMG images. Matching folders and their contents are
 omitted. Empty lines and duplicate patterns are ignored. Exclusions default to
 off; the initial list contains `.DS_Store` and `__MACOSX`. Disabling exclusions
 retains the list. Extraction always restores the full archive contents.
@@ -127,8 +131,8 @@ unavailable. Hover over a size or time to see the exact byte count or full date.
 Text up to 2 MiB is shown in a selectable text pane, images display inline, and
 **Quick Look** opens the system preview for PDF and other supported formats.
 Preview content is limited to 64 MiB, including incorrectly declared sizes.
-**Extract All…** uses the existing extraction workflow with destination
-authorization and collision protection.
+**Extract All…** uses the same collision protection as **Extract Here** and
+keeps existing destination files.
 Drag a file or folder from the file list into Finder or onto the desktop to
 extract only that item. Folders retain their contents and directory structure.
 Extraction begins after dropping and is not subject to the preview size limit.
@@ -138,7 +142,9 @@ browser cancels unfinished drag extraction and removes its temporary output.
 **Verify Archive** tests the archive's integrity without extracting files or
 changing the archive. The browser shows activity followed by success or error
 details. Encrypted archives prompt for a password and retry verification after
-unlocking. Closing the browser cancels verification; refreshing clears its result.
+unlocking. Compressed TAR files are checked for both stream integrity and readable TAR contents.
+Closing the browser cancels verification. Refreshing clears the result and reloads
+the preview if the selected entry still exists.
 
 Under **Archive Associations**, select any unassociated formats and click
 **Associate Selected Formats**. macOS may request consent. Launching OneClick

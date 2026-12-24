@@ -5,6 +5,29 @@ import SwiftData
 
 @MainActor
 struct MenuCompatibilityTests {
+    @Test func menuItemIdentitySurvivesEditing() {
+        func checkIdentity<Item: Hashable>(_ original: Item, _ edited: Item) {
+            #expect(original == edited)
+            #expect(original.hashValue == edited.hashValue)
+            var items: Set = [original]
+            #expect(items.contains(edited))
+            let inserted = items.insert(edited).inserted
+            #expect(!inserted)
+            let removed = items.remove(edited)
+            #expect(removed == original && items.isEmpty)
+            #expect([original: 1][edited] == 1)
+        }
+
+        var action = RCAction.copyPath
+        action.enabled.toggle()
+        action.idx += 1
+        checkIdentity(RCAction.copyPath, action)
+        var file = NewFile.txt
+        file.name = "Edited"
+        file.template = URL(fileURLWithPath: "/tmp/example.txt")
+        checkIdentity(NewFile.txt, file)
+    }
+
     @Test func archiveCollapseOptionSurvivesIPCAndDefaultsForOldPayloads() throws {
         let payload = MenuConfigPayload(archivesCollapsed: true)
         let encoded = try JSONEncoder().encode(payload)

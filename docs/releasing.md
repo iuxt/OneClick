@@ -48,7 +48,7 @@ openssl ecparam -name prime256v1 -genkey -noout -out oneclick-update.pem
 openssl ec -in oneclick-update.pem -pubout -param_enc named_curve -outform DER | base64 | tr -d '\n'
 ```
 
-在 GitHub Actions 将 PEM 私钥设为密钥 `ONECLICK_UPDATE_SIGNING_KEY`，将命令输出的单行公钥设为变量 `ONECLICK_UPDATE_PUBLIC_KEY`。私钥只在签名步骤使用。第一版支持签名验证的应用需从可信的 Release 手动安装，后续版本可通过应用内更新安装。保留同一更新密钥以维持已安装版本的验证能力。
+在 GitHub Actions 将 PEM 私钥设为密钥 `ONECLICK_UPDATE_SIGNING_KEY`，将命令输出的单行公钥设为变量 `ONECLICK_UPDATE_PUBLIC_KEY`。私钥只在签名步骤使用。第一版支持签名验证的应用需从可信的 Release 手动安装，后续版本可在「设置 → 通用 → 关于 → 检查更新」中查看和安装更新。保留同一更新密钥以维持已安装版本的验证能力。
 
 ## 安装与重试
 
@@ -56,6 +56,8 @@ openssl ec -in oneclick-update.pem -pubout -param_enc named_curve -outform DER |
 
 主程序与归档工具关闭 App Sandbox，Finder 扩展保留系统要求的沙盒。此版本将设置存储在 `~/Library/Application Support/OneClickLocal/`，与 Developer ID 签名版本的 App Group 数据各自独立。
 
-从 v3.0.0 或更早版本升级时，请手动安装新版。如果旧版提供「通用 → 设置管理」，可以在安装前导出设置和自定义模板，安装后再导入备份。新版使用 `cn.wflixu.oneclick` 标识和独立的设置存储。安装后在系统设置中启用新版 Finder 扩展，并按需重新设置开机启动和文件关联。
+从 v3.0.1 或更早版本升级到 v3.0.2 及以后版本时，请手动安装新版。v3.0.2 将应用标识从 `cn.wflixu.RClick` 改为 `cn.wflixu.oneclick`，数据库从 `RClickDatabase.sqlite` 改为 `OneClickDatabase.sqlite`，新旧版本分别存储设置。
+
+如果旧版提供「通用 → 设置管理」，请先导出设置和自定义模板，再替换旧版应用。安装后导入备份，在系统设置中启用新版 Finder 扩展，并按需重新设置开机启动和文件关联。
 
 临时构建或上传失败时，可以在 Actions 重新运行同一个工作流。重试仍使用原提交的 `VERSION` 和代码。

@@ -24,6 +24,15 @@ nonisolated struct IPCEnvelope: Codable, Sendable {
     }
 }
 
+/// The first acknowledgement or timeout consumes only its own click.
+nonisolated struct PendingClickAcks {
+    private var pending: Set<UUID> = []
+
+    mutating func begin(_ id: UUID) { pending.insert(id) }
+    @discardableResult
+    mutating func finish(_ id: UUID) -> Bool { pending.remove(id) != nil }
+}
+
 nonisolated enum IPCEnvelopeError: Error { case invalid, expired, replayed, full }
 
 nonisolated final class IPCInbox: @unchecked Sendable {

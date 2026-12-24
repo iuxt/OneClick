@@ -19,6 +19,7 @@ struct SettingsWindow: Scene {
         Window("OneClick", id: Constants.settingsWindowID) {
             SettingsView()
                 .environmentObject(appState)
+                .environmentObject(updateManager)
                 .frame(minWidth: 900, minHeight: 640)
                 .sheet(isPresented: $updateManager.showUpdateSheet) {
                     UpdateView(updateManager: updateManager)

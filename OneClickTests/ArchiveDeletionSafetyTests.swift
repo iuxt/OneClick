@@ -54,7 +54,7 @@ struct ArchiveDeletionSafetyTests {
         #expect(Set(entries.filter { !$0.isDirectory }.map(\.normalizedPath)) == ["note?.txt", "folder/included.txt"])
     }
 
-    @Test(arguments: [ArchiveOperation.zip, .sevenZip], [false, true])
+    @Test(arguments: [ArchiveOperation.zip, .sevenZip, .tarGzip], [false, true])
     func excludedSourcesAreKeptEvenWhenArchiveVerificationPasses(operation: ArchiveOperation, directory: Bool) async throws {
         let fm = FileManager.default
         let root = try temporaryDirectory()
@@ -94,14 +94,12 @@ struct ArchiveDeletionSafetyTests {
         let task = Task { try await ArchiveService.perform(.init(operation: operation, urls: [source], deletesSourcesAfterSuccess: true),
                                                           progress: progress) }
         defer { task.cancel() }
-        let deadline = ContinuousClock.now + .seconds(15)
-        while !progress.isVerifying && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(1))
-        }
-        try #require(progress.isVerifying)
         let added = source.appendingPathComponent("new-document.txt")
         let contents = Data("not in the archive".utf8)
-        try contents.write(to: added)
+        let addedDuringVerification = try await duringArchivePhase({ progress.isVerifying }) {
+            try contents.write(to: added)
+        }
+        try #require(addedDuringVerification)
         do {
             _ = try await task.value
             Issue.record("A changed source must not be deleted")
@@ -111,6 +109,61 @@ struct ArchiveDeletionSafetyTests {
         }
         #expect(fm.fileExists(atPath: original.path))
         #expect(try Data(contentsOf: added) == contents)
+    }
+
+    @Test(arguments: [true, false])
+    func protectedDirectoryStopsEntireDeletionBeforeRemovingChildren(selectParent: Bool) throws {
+        let fm = FileManager.default
+        let root = try temporaryDirectory()
+        defer { try? fm.removeItem(at: root) }
+        let parent = root.appendingPathComponent("parent", isDirectory: true)
+        let folder = parent.appendingPathComponent("protected", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("keep.txt")
+        let other = root.appendingPathComponent("other.txt")
+        for item in [file, other] { try Data("keep".utf8).write(to: item) }
+        let snapshot = try ArchiveSourceSnapshot([other, selectParent ? parent : folder])
+        let protected = folder.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+
+        #expect(throws: ArchiveError.protectedDirectory(NSString.path(withComponents: protected))) {
+            try snapshot.removeUnchanged(protectedPaths: [protected])
+        }
+        #expect(try String(contentsOf: file, encoding: .utf8) == "keep")
+        #expect(try String(contentsOf: other, encoding: .utf8) == "keep")
+
+        // Selecting a file inside a protected directory is still allowed.
+        try ArchiveSourceSnapshot([file]).removeUnchanged(protectedPaths: [protected])
+        #expect(!fm.fileExists(atPath: file.path))
+        #expect(fm.fileExists(atPath: folder.path))
+    }
+
+    @Test(arguments: [ArchiveOperation.zip, .sevenZip, .encryptedZip, .encryptedSevenZip], [false, true])
+    func adjacentUnrelatedVolumeKeepsAllOriginalsAndPublishesExtraction(operation: ArchiveOperation, empty: Bool) async throws {
+        let fm = FileManager.default
+        let root = try temporaryDirectory()
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("source.bin")
+        let contents = Data(repeating: 0x61, count: 4_096)
+        try contents.write(to: source)
+        let password = operation.isEncryptedCompression ? "test-password" : nil
+        let first = try await ArchiveService.perform(.init(operation: operation, urls: [source], compressionLevel: .store,
+                                                           volumeSize: 1_024), password: password)
+        let volumes = try await ArchiveBrowserService.sourceVolumes(first, password: password)
+        try #require(volumes.count > 1)
+        let originals = try volumes.map { try Data(contentsOf: $0) }
+        let orphan = first.deletingPathExtension().appendingPathExtension(String(format: "%03d", volumes.count + 1))
+        let unrelated = empty ? Data() : Data("old unrelated backup".utf8)
+        try unrelated.write(to: orphan, options: .withoutOverwriting)
+
+        do {
+            _ = try await ArchiveService.perform(.init(operation: .extractAndDelete, urls: [first]), password: password)
+            Issue.record("Ambiguous volume membership must prevent deletion")
+        } catch let ArchiveError.sourceDeletionFailed(output, detail) {
+            #expect(detail == ArchiveSourceSnapshot.Failure.ambiguousVolumes.localizedDescription)
+            #expect(try Data(contentsOf: output.appendingPathComponent(source.lastPathComponent)) == contents)
+        }
+        #expect(try Data(contentsOf: orphan) == unrelated)
+        #expect(try volumes.map { try Data(contentsOf: $0) } == originals)
     }
 
     @Test func editedOrReplacedFilesPreventAnyDeletion() throws {
@@ -149,7 +202,7 @@ struct ArchiveDeletionSafetyTests {
         #expect(try Data(contentsOf: output.appendingPathComponent(source.lastPathComponent)) == contents)
     }
 
-    @Test(arguments: [ArchiveOperation.zip, .sevenZip])
+    @Test(arguments: [ArchiveOperation.zip, .sevenZip, .tarGzip])
     func unmatchedExclusionsStillAllowVerifiedSourceDeletion(operation: ArchiveOperation) async throws {
         let fm = FileManager.default
         let root = try temporaryDirectory()
