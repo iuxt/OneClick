@@ -9,8 +9,7 @@ import AppKit
 import SwiftUI
 
 enum Tabs: String, CaseIterable, Identifiable {
-    case general = "Startup & Menu Bar"
-    case permissions = "Finder Extension"
+    case general = "Startup & Finder"
     case management = "Settings Management"
     case apps = "Open With"
     case actions = "Common Actions"
@@ -29,6 +28,34 @@ enum Tabs: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var titleKey: String { rawValue }
 
+    @MainActor func matches(_ search: String) -> Bool {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return true }
+        if self == .archiveAssociations || self == .pgpAssociations {
+            let formats = self == .archiveAssociations ? FileAssociationFormat.archives : FileAssociationFormat.pgp
+            if formats.contains(where: { $0.id.localizedStandardContains(query) }) { return true }
+        }
+        let keywords: [String] = switch self {
+        case .general: ["Startup & Menu Bar", "Finder Extension", "Launch at login", "Show icon in menu bar"]
+        case .management: ["Backup", "Export Settings", "Import Settings", "Logs", "Reset All Settings…"]
+        case .actions: RCAction.all.filter { !$0.isArchive && $0.id != RCAction.pgpEncryptID }.map(\.name)
+        case .archiveMenu: RCAction.all.filter(\.isArchive).map(\.name)
+        case .archives: ["Compression Level", "Compression CPU Threads", "Exclude Files", "Archive Format"]
+        case .apps: ["Add App", "Toolbar", "Context Menu", "Icon Style"]
+        case .newFile: ["File Types", "Choose Template File", "Default Open App"]
+        case .cdirs: ["Add Folder", "Enable common folders"]
+        case .inputMethods: ["Default Input Method", "Remember input method for each application"]
+        case .inputRules: ["Add Application…"]
+        case .archiveAssociations, .pgpAssociations: ["File Associations"]
+        case .pgpKeys: ["Import Keys…", "New Key Pair…", "Export Public Key…"]
+        case .pgpPreferences: ["PGP Encryption", "PGP Decryption", "Signature Verification", "Keyring Directory"]
+        case .about: ["Check for Updates"]
+        }
+        return ([titleKey, module.titleKey] + keywords).contains { key in
+            key.localizedStandardContains(query) || AppLocalization.localized(key).localizedStandardContains(query)
+        }
+    }
+
     var showsFinderNotice: Bool {
         switch self {
         case .actions, .apps, .newFile, .cdirs, .archiveMenu, .pgpPreferences: true
@@ -41,7 +68,6 @@ enum Tabs: String, CaseIterable, Identifiable {
         case .inputMethods: "character.bubble"
         case .inputRules: "app.badge"
         case .general: "power"
-        case .permissions: "lock.shield"
         case .management: "externaldrive"
         case .apps: "app.badge"
         case .actions: "bolt"
@@ -63,7 +89,7 @@ enum Tabs: String, CaseIterable, Identifiable {
         case .archives, .archiveMenu, .archiveAssociations: .archives
         case .pgpPreferences, .pgpKeys, .pgpAssociations: .openPGP
         case .inputMethods, .inputRules: .inputMethods
-        case .general, .permissions, .management, .about: .general
+        case .general, .management, .about: .general
         }
     }
 }
@@ -99,7 +125,7 @@ enum SettingsModule: String, CaseIterable, Identifiable {
         case .archives: [.archives, .archiveMenu, .archiveAssociations]
         case .openPGP: [.pgpPreferences, .pgpKeys, .pgpAssociations]
         case .inputMethods: [.inputMethods, .inputRules]
-        case .general: [.general, .permissions, .management, .about]
+        case .general: [.general, .management, .about]
         }
     }
 
@@ -115,6 +141,9 @@ struct SettingsRemoval: Identifiable {
 @available(macOS 27, *)
 struct SettingsView: View {
     @State private var selectedTab: Tabs
+    @State private var visibility: NavigationSplitViewVisibility = .all
+    @State private var search = ""
+    @FocusState private var searchFocused: Bool
     @State private var removal: SettingsRemoval?
     @State private var finderExtensionStatus: FinderExtensionStatus = .unknown
     @EnvironmentObject private var appState: AppState
@@ -134,9 +163,7 @@ struct SettingsView: View {
         case .inputRules:
             InputMethodSettingsView(section: .applicationRules, removal: $removal)
         case .general:
-            GeneralSettingsTabView(section: .startup)
-        case .permissions:
-            GeneralSettingsTabView(section: .permissions, finderExtensionStatus: finderExtensionStatus)
+            GeneralSettingsTabView(section: .startup, finderExtensionStatus: finderExtensionStatus)
         case .management:
             GeneralSettingsTabView(section: .management)
         case .apps:
@@ -169,15 +196,11 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar.frame(width: 216)
-            Divider()
+        NavigationSplitView(columnVisibility: $visibility) {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 300)
+        } detail: {
             VStack(spacing: 0) {
-                pageHeader
-                Divider()
-                if finderExtensionStatus == .disabled && selectedTab.showsFinderNotice {
-                    finderExtensionNotice
-                }
                 SettingsPageStack(selection: selectedTab) { tab in
                     if tab == .pgpKeys {
                         page(for: tab)
@@ -187,6 +210,9 @@ struct SettingsView: View {
                     } else {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 20) {
+                                if finderExtensionStatus == .disabled && tab.showsFinderNotice {
+                                    finderExtensionNotice
+                                }
                                 page(for: tab)
                             }
                             .frame(maxWidth: 780, alignment: .leading)
@@ -197,7 +223,6 @@ struct SettingsView: View {
                         }
                     }
                 }
-                .background(.primary.opacity(0.025))
                 .disabled(appState.loadError != nil)
                 .overlay {
                     if let error = appState.loadError {
@@ -233,12 +258,20 @@ struct SettingsView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .buttonStyle(.bordered)
+            .navigationTitle(Text(appLocalized: selectedTab.titleKey))
+            .buttonStyle(.automatic)
             .toggleStyle(.switch)
             .pickerStyle(.menu)
             .labeledContentStyle(SettingsValueStyle())
         }
+        .navigationSplitViewStyle(.balanced)
+        .onKeyPress(keys: ["f"], phases: .down) { event in
+            guard event.modifiers == .command else { return .ignored }
+            visibility = .all
+            searchFocused = true
+            return .handled
+        }
+        .onSubmit(of: .search) { submitSearch() }
         .onChange(of: selectedTab) { removal = nil }
         // The switch can change while this window is visible behind System Settings.
         .task {
@@ -281,101 +314,56 @@ struct SettingsView: View {
         }
         .padding(12)
         .background(.orange.opacity(0.09), in: .rect(cornerRadius: 8))
-        .frame(maxWidth: 780)
-        .padding(.horizontal, 24)
-        .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
+    }
+
+    private var matchingTabs: [Tabs] {
+        SettingsModule.allCases.flatMap(\.tabs).filter { $0.matches(search) }
+    }
+
+    private func submitSearch() {
+        guard !search.isEmpty, let first = matchingTabs.first else { return }
+        selectedTab = first
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 9) {
-                Image("Logo")
-                    .resizable().scaledToFit()
-                    .frame(width: 28, height: 28)
-                    .accessibilityHidden(true)
-                Text(appLocalized: "Settings")
-                    .font(.system(size: 17, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(SettingsModule.allCases) { module in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(appLocalized: module.titleKey)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.leading, 9)
-                                .padding(.bottom, 2)
-                                .accessibilityAddTraits(.isHeader)
-
-                            ForEach(module.tabs) { tab in
-                                SettingsNavigationButton(isSelected: selectedTab == tab, color: module.color) {
-                                    selectedTab = tab
-                                } label: {
-                                    HStack(spacing: 9) {
-                                        Image(systemName: tab.icon)
-                                            .foregroundStyle(module.color)
-                                            .frame(width: 18)
-                                            .accessibilityHidden(true)
-                                        Text(appLocalized: tab.titleKey)
-                                            .fontWeight(selectedTab == tab ? .semibold : .regular)
-                                        Spacer(minLength: 0)
-                                    }
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 5)
-                                }
-                            }
+        let matches = matchingTabs
+        let modules = Set(matches.map(\.module))
+        // Filtering can remove the current row. Keep its detail alive until a new selection.
+        let selection = Binding<Tabs?>(
+            get: { matches.contains(selectedTab) ? selectedTab : nil },
+            set: { if let tab = $0 { selectedTab = tab } }
+        )
+        return List(selection: selection) {
+            ForEach(SettingsModule.allCases.filter { modules.contains($0) }) { module in
+                Section {
+                    ForEach(matches.filter { $0.module == module }) { tab in
+                        Label {
+                            Text(appLocalized: tab.titleKey)
+                                .lineLimit(2)
+                        } icon: {
+                            Image(systemName: tab.icon)
+                                .foregroundStyle(module.color)
                         }
+                        .tag(tab)
                     }
+                } header: {
+                    Text(appLocalized: module.titleKey)
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 16)
             }
-            .defaultScrollAnchor(.top)
         }
-        .background(.regularMaterial)
-    }
-
-    private var pageHeader: some View {
-        HStack(spacing: 13) {
-            CatHeaderIcon(symbol: selectedTab.icon, color: selectedTab.module.color, size: 36)
-            Text(appLocalized: selectedTab.titleKey)
-                .font(.system(size: 22, weight: .semibold))
-                .accessibilityAddTraits(.isHeader)
+        // Replace the section hierarchy as a unit when a query adds or removes
+        // groups. This keeps AppKit from changing selection during a row update.
+        .id(modules)
+        .listStyle(.sidebar)
+        .accessibilityLabel(AppLocalization.localized("Settings"))
+        .overlay {
+            if matches.isEmpty {
+                Text(appLocalized: "No matching items").foregroundStyle(.secondary)
+            }
         }
-        .frame(maxWidth: 780, alignment: .leading)
-        .padding(.horizontal, 24)
-        .padding(.vertical, 13)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-private struct SettingsNavigationButton<Label: View>: View {
-    let isSelected: Bool
-    let color: Color
-    let action: () -> Void
-    @ViewBuilder var label: () -> Label
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            label()
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .background {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isSelected ? color.opacity(0.16) : Color.primary.opacity(isHovering ? 0.05 : 0))
-        }
-        .contentShape(.rect)
-        .onHover { isHovering = $0 }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .searchable(text: $search, placement: .sidebar, prompt: Text(appLocalized: "Search Settings"))
+        .searchFocused($searchFocused)
     }
 }
 

@@ -39,7 +39,6 @@ private final class ArchiveWindowController: NSWindowController, NSWindowDelegat
         window.styleMask = sizesToContent
             ? [.titled, .closable, .miniaturizable]
             : [.titled, .closable, .miniaturizable, .resizable]
-        window.applyCatChrome()
         let screenHeight = (window.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
         let titlebarHeight = window.frameRect(forContentRect: .zero).height
         window.contentViewController = NSHostingController(rootView: ArchiveView(
@@ -102,7 +101,7 @@ private final class ArchiveWindowController: NSWindowController, NSWindowDelegat
         if let screen = window.screen, frame.minY < screen.visibleFrame.minY {
             frame.origin.y = screen.visibleFrame.minY
         }
-        window.setFrame(frame, display: true, animate: animate)
+        window.setFrame(frame, display: true, animate: animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
     func windowWillClose(_ notification: Notification) {

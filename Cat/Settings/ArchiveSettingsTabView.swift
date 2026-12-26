@@ -36,11 +36,11 @@ struct ArchiveSettingsTabView: View {
             .alert(Text(appLocalized: "Restore the default archive menu?"), isPresented: $confirmingReset) {
                 Button(AppLocalization.localized("Cancel"), role: .cancel) {}
                 Button(AppLocalization.localized("Restore Defaults"), role: .destructive) {
-                    appState.foldArchivesMenu = false
+                    appState.foldArchivesMenu = true
                     appState.resetActionItems(archives: true)
                 }
             } message: {
-                Text(appLocalized: "This restores the default menu items, their order and the expanded menu layout.")
+                Text(appLocalized: "This restores the default order, collapses the menu and disables deletion shortcuts.")
             }
         case .associations:
             FileAssociationSettingsView(

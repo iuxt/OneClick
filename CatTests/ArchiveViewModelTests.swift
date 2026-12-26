@@ -5,6 +5,24 @@ import Testing
 
 @MainActor
 struct ArchiveViewModelTests {
+    @Test(arguments: [ArchiveCompressionFormat.zip, .sevenZip, .dmg])
+    func passwordFieldsMustBeEmptyOrMatch(format: ArchiveCompressionFormat) {
+        var form = ArchiveFormState()
+        form.format = format
+        form.volumeName = "Test"
+        #expect(form.canCompress && !form.encrypted)
+        form.confirmation = "example"
+        #expect(!form.canCompress && form.passwordError != nil)
+        form.password = "other"
+        #expect(!form.canCompress)
+        form.password = form.confirmation
+        #expect(form.canCompress && form.encrypted)
+        form.confirmation = ""
+        #expect(!form.canCompress)
+        form.clearPassword()
+        #expect(form.canCompress && !form.encrypted)
+    }
+
     @Test func storeOnlyIsCustomCompressionLevel() {
         #expect(ArchiveCompressionLevel.allCases.first == .store)
         #expect(!ArchiveCompressionLevel.defaultCases.contains(.store))

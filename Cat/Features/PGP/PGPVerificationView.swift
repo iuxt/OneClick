@@ -80,7 +80,7 @@ struct PGPVerificationView: View {
                 Button(AppLocalization.localized("Verify Signature")) { running = true }
                     .disabled(original == nil || original == signature || running)
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
             }
         }
         .padding(22)

@@ -49,7 +49,7 @@ struct AddApplicationSheetView: View {
             Spacer()
             if showingPresets {
                 Button(AppLocalization.localized("Done")) { dismiss() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                     .keyboardShortcut(.defaultAction)
             } else {
                 Button(AppLocalization.localized("Cancel")) { dismiss() }
@@ -57,7 +57,7 @@ struct AddApplicationSheetView: View {
                 Button(AppLocalization.localized("Add")) {
                     if let selection { add(selection) }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canAddSelection)
             }
@@ -81,15 +81,9 @@ struct AddApplicationSheetView: View {
 
     private var installedApps: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(AppLocalization.localized("Search Apps"), text: $search)
-                    .textFieldStyle(.plain)
-            }
-            .padding(8)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 7))
-            .padding(.horizontal, 24)
-            .padding(.bottom, 10)
+            CatSearchField(title: AppLocalization.localized("Search Apps"), text: $search)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 10)
 
             List(selection: $selection) {
                 ForEach(filteredApplications) { application in

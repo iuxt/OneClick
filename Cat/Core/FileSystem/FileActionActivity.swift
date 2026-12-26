@@ -23,7 +23,6 @@ final class FileActionActivity {
             window.isReleasedWhenClosed = false
             window.title = AppLocalization.localized("Working on files…")
             window.styleMask = [.titled]
-            window.applyCatChrome()
             window.center()
             window.orderFront(nil)
             self.window = window

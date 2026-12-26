@@ -126,8 +126,7 @@ struct PGPKeyManagementView: View {
 
     private var searchBar: some View {
         HStack(spacing: 12) {
-            TextField(AppLocalization.localized("Search by name, email, key ID, or fingerprint"), text: $search)
-                .textFieldStyle(.roundedBorder)
+            CatSearchField(title: AppLocalization.localized("Search by name, email, key ID, or fingerprint"), text: $search)
             Picker(AppLocalization.localized("Key Type"), selection: $filter) {
                 ForEach(KeyFilter.allCases, id: \.self) { Text(appLocalized: $0.rawValue).tag($0) }
             }

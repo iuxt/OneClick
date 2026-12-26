@@ -21,6 +21,22 @@ struct SettingsManagementTests {
         try await work(root, config, defaults, service)
     }
 
+    @Test func sameNamedDestinationsUseDistinctParentPathsWithoutChangingIDs() async throws {
+        try await withFixture { root, config, defaults, _ in
+            let state = AppState(configService: config, menuDefaults: defaults)
+            for path in ["A/shared/data", "B/shared/data", "C/notes"] {
+                let url = root.appendingPathComponent(path)
+                state.addCommonDirectory(CommonDir(id: path, name: url.lastPathComponent, url: url, icon: "folder"))
+            }
+            #expect(state.folderMenuItems.isEmpty)
+            state.showCommonDirs = true
+            let items = MenuService().buildConfig(from: state).commonDirs
+            #expect(items.map(\.name) == ["data — A/shared", "data — B/shared", "notes"])
+            #expect(items.map(\.id) == state.cdirs.map(\.id))
+            #expect(items.map(\.url) == state.cdirs.map { $0.url.path })
+        }
+    }
+
     @Test func settingsEditsPersistAndPublishOnceWithoutViewCallbacks() async throws {
         try await withFixture { root, config, defaults, _ in
             let state = AppState(configService: config, menuDefaults: defaults)
@@ -92,7 +108,7 @@ struct SettingsManagementTests {
             state.applyConfiguration(initial)
             state.foldAppsMenu = true
             state.foldActionsMenu = true
-            state.foldArchivesMenu = true
+            state.foldArchivesMenu = false
             state.foldNewFileMenu = false
             state.foldCommonDirMenu = false
             state.showCommonDirs = true
@@ -100,14 +116,14 @@ struct SettingsManagementTests {
             try await manager.export(initial, to: backup)
             state.applyConfiguration(try manager.reset())
             let reset = menu.buildConfig(from: state)
-            #expect(!reset.appsCollapsed && !reset.actionsCollapsed && !reset.archivesCollapsed)
+            #expect(!reset.appsCollapsed && !reset.actionsCollapsed && reset.archivesCollapsed)
             #expect(reset.newFilesCollapsed && reset.commonDirsCollapsed)
             #expect(reset.commonDirs.isEmpty)
             #expect(reset.iconStyle == RCAppIconStyle.simple.rawValue)
             #expect(defaults.object(forKey: "foldNewFileMenu") == nil)
             state.applyConfiguration(try await manager.restore(from: backup))
             let restored = menu.buildConfig(from: state)
-            #expect(restored.appsCollapsed && restored.actionsCollapsed && restored.archivesCollapsed)
+            #expect(restored.appsCollapsed && restored.actionsCollapsed && !restored.archivesCollapsed)
             #expect(!restored.newFilesCollapsed && !restored.commonDirsCollapsed)
             #expect(restored.commonDirs.count == initial.commonDirs.count)
             #expect(restored.iconStyle == 2)

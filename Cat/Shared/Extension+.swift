@@ -25,54 +25,14 @@ extension View {
     }
 }
 
-extension NSWindow {
-    /// Keep standard window behavior while removing the extra title-bar layer.
-    func applyCatChrome() {
-        titlebarAppearsTransparent = true
-        titlebarSeparatorStyle = .none
-    }
-}
-
 struct CatProgressBar: View {
     let fraction: Double?
     let accessibilityLabel: String
 
-    init(fraction: Double?, accessibilityLabel: String) {
-        self.fraction = fraction
-        self.accessibilityLabel = accessibilityLabel
-    }
-
-    private var normalizedFraction: Double {
-        min(1, max(0, fraction ?? 0))
-    }
-
     var body: some View {
-        if fraction == nil {
-            ProgressView()
-                .progressViewStyle(.linear)
-                .controlSize(.small)
-                .accessibilityLabel(accessibilityLabel)
-        } else {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(.primary.opacity(0.10))
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.accentColor.opacity(0.72), Color.accentColor],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: proxy.size.width * normalizedFraction)
-                }
-            }
-            .frame(height: 8)
-            .animation(.smooth(duration: 0.25), value: normalizedFraction)
-            .accessibilityElement()
+        ProgressView(value: fraction.map { min(1, max(0, $0)) }, total: 1)
+            .progressViewStyle(.linear)
+            .controlSize(.small)
             .accessibilityLabel(accessibilityLabel)
-            .accessibilityValue("\(Int((normalizedFraction * 100).rounded(.down)))%")
-        }
     }
 }

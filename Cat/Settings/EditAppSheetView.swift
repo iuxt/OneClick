@@ -108,7 +108,7 @@ struct EditAppSheetView: View {
             Button(AppLocalization.localized("Cancel")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
             Button(AppLocalization.localized("Save"), action: saveChanges)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!validEnvironment)
         }

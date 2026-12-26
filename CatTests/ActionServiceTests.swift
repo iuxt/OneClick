@@ -50,6 +50,10 @@ final class ActionServiceTests {
         var confirmCalls: [[String]] = []
         var callLog: CallLog?
 
+        func confirmArchiveDeletion(urls: [URL], extracting: Bool) -> Bool {
+            confirmPermanentDelete(paths: urls.map(\.path))
+        }
+
         func confirmPermanentDelete(paths: [String]) -> Bool {
             confirmCalls.append(paths)
             callLog?.steps.append("confirmation")
@@ -242,6 +246,28 @@ final class ActionServiceTests {
         #expect(await service.targetDirectoryForNewFile([literal.path]) == root.path)
     }
 
+    @Test func destructiveShortcutsRequireConsentEvenWithOptionPressed() async {
+        let permission = MockPermission()
+        permission.hasAccessResult = true
+        let state = MockState()
+        let confirmation = MockConfirmation()
+        confirmation.result = false
+        let archives = MockArchives()
+        let service = ActionService(state: state, permission: permission, confirmation: confirmation, archives: archives)
+        let targets = ["/tmp/one.zip", "/tmp/two.zip"]
+        for action in RCAction.all where RCAction.destructiveArchiveIDs.contains(action.id) {
+            #expect(!action.enabled)
+            state.actions = [action]
+            confirmation.confirmCalls = []
+            await service.actionHandler(rid: action.id, target: targets, trigger: "ctx-items")
+            #expect(confirmation.confirmCalls.isEmpty)
+            state.actions[0].enabled = true
+            await service.actionHandler(rid: action.id, target: targets, trigger: "ctx-items", optionKeyPressed: true)
+            #expect(confirmation.confirmCalls == [targets])
+            #expect(archives.requests.isEmpty)
+        }
+    }
+
     @Test func archiveDispatchKeepsLiteralNamesAndRejectsEmptySpaceMenus() async {
         let permission = MockPermission()
         permission.hasAccessResult = true
@@ -376,6 +402,7 @@ final class ActionServiceTests {
             .compressZipAndDelete, .compressSevenZipAndDelete,
             .compressZipSeparatelyAndDelete, .compressSevenZipSeparatelyAndDelete,
         ]
+        for index in state.actions.indices { state.actions[index].enabled = true }
         let service = ActionService(state: state, permission: permission,
                                     confirmation: MockConfirmation(), archives: archives)
         let targets = ["/tmp/first.txt", "/tmp/second.txt"]
@@ -450,6 +477,7 @@ final class ActionServiceTests {
         let archives = MockArchives()
         let state = MockState()
         state.actions = RCAction.all.filter { $0.id == operation.rawValue }
+        state.actions[0].enabled = true
         let service = ActionService(state: state, permission: permission, confirmation: MockConfirmation(), archives: archives)
         let target = ["/tmp/literal%20.zip", "/tmp/other.7z"]
         for trigger in ["ctx-container", "toolbar", "ctx-sidebar"] {

@@ -205,12 +205,12 @@ struct ReviewRegressionTests {
             return url.deletingLastPathComponent()
         }
         defer { model.close() }
-        model.extract { closed = true }
+        model.extract(reveal: { _ in }) { closed = true }
         while model.extracting { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!closed)
         #expect(model.extractionError != nil)
         #expect(model.needsPassword)
-        model.extract { closed = true }
+        model.extract(reveal: { _ in }) { closed = true }
         while model.extracting { try await Task.sleep(for: .milliseconds(10)) }
         #expect(closed)
         #expect(calls == 2)

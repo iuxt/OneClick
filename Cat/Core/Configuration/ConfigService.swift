@@ -67,9 +67,14 @@ final class ConfigService {
         let retired: Set<String> = ["compress-zip-encrypted", "compress-7z-encrypted"]
         var actions = saved.filter { !retired.contains($0.id) }
         guard !actions.isEmpty else { return [] }
-        for index in actions.indices where actions[index].id == RCAction.extractAndDelete.id
-            && actions[index].icon == "archivebox.badge.arrow.trianglehead.2.clockwise" {
-            actions[index].icon = RCAction.extractAndDelete.icon
+        for index in actions.indices {
+            let action = actions[index]
+            if action.id == RCAction.moveToID && action.icon == "folder.badge.arrow.forward" {
+                actions[index].icon = RCAction.moveTo.icon
+            } else if RCAction.destructiveArchiveIDs.contains(action.id),
+                      ["archivebox", "shippingbox", "archivebox.badge.arrow.trianglehead.2.clockwise"].contains(action.icon) {
+                actions[index].icon = RCAction.extractAndDelete.icon
+            }
         }
 
         // Append newly introduced actions once, preserving saved ordering and

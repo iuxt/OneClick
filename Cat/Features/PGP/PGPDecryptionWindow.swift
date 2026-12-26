@@ -21,7 +21,6 @@ final class PGPDecryptionWindowPresenter: NSObject, NSWindowDelegate {
         window.title = AppLocalization.localized("Signature Verification")
         window.isReleasedWhenClosed = false
         window.styleMask = [.titled, .closable, .resizable]
-        window.applyCatChrome()
         window.setContentSize(NSSize(width: 560, height: 360))
         window.contentMinSize = NSSize(width: 460, height: 320)
         window.center()
@@ -41,7 +40,6 @@ final class PGPDecryptionWindowPresenter: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.title = AppLocalization.localized("PGP Decryption")
         window.styleMask = [.titled, .closable, .resizable]
-        window.applyCatChrome()
         window.setContentSize(NSSize(width: 600, height: 380))
         window.minSize = NSSize(width: 480, height: 300)
         window.center()
@@ -112,13 +110,14 @@ private struct PGPDecryptionView: View {
                     .keyboardShortcut(.cancelAction)
                 if !decryptableFiles.isEmpty {
                     Button(AppLocalization.localized("Decrypt"), action: decrypt)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .keyboardShortcut(.defaultAction)
                         .disabled(isInspecting || decryptionTask != nil || decryptionInputs.isEmpty)
                 } else if !outputs.isEmpty {
                     Button(AppLocalization.localized("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(outputs) }
                 }
             }
+            .buttonStyle(.glass)
         }
         .padding(18)
         .task { await inspectFiles() }

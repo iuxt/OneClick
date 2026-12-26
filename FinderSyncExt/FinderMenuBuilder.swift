@@ -42,8 +42,11 @@ struct FinderMenuBuilder {
             return menu
         }
 
-        let archiveActions = config.actions.filter { RCAction.archiveIDs.contains($0.id) }
-        let regularActions = config.actions.filter { !RCAction.archiveIDs.contains($0.id) }
+        let trigger = target.getTriggerForMenuKind()
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        let visible = config.actions.filter { FinderActionTargets.visible($0.id, trigger: trigger, selected: selected) }
+        let archiveActions = visible.filter { RCAction.archiveIDs.contains($0.id) }
+        let regularActions = visible.filter { !RCAction.archiveIDs.contains($0.id) }
         // 构建动作菜单
         if !regularActions.isEmpty {
             if config.actionsCollapsed {
@@ -73,13 +76,13 @@ struct FinderMenuBuilder {
                 let title = AppLocalization.localized("Compression & Extraction")
                 let submenu = NSMenu(title: title)
                 submenu.autoenablesItems = false
-                for action in archiveActions { submenu.addItem(makeActionItem(action)) }
+                addArchiveItems(archiveActions, to: submenu)
                 let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
                 item.submenu = submenu
                 item.image = MenuSymbolIcon.image(named: "archivebox")
                 menu.addItem(item)
             } else {
-                for action in archiveActions { menu.addItem(makeActionItem(action)) }
+                addArchiveItems(archiveActions, to: menu)
             }
         }
 
@@ -172,6 +175,19 @@ struct FinderMenuBuilder {
         }
     }
 
+    private func addArchiveItems(_ actions: [ActionMenuItem], to menu: NSMenu) {
+        // Keep the user's ordering, separating destructive commands from ordinary ones.
+        var previous: Bool?
+        for action in actions {
+            let destructive = RCAction.destructiveArchiveIDs.contains(action.id)
+            if let previous, previous != destructive { menu.addItem(.separator()) }
+            let item = makeActionItem(action)
+            if destructive { item.title += "…" }
+            menu.addItem(item)
+            previous = destructive
+        }
+    }
+
     private func makeActionItem(_ action: ActionMenuItem) -> NSMenuItem {
         let item = NSMenuItem(title: action.name, action: #selector(FinderSyncExt.handleActionClick(_:)), keyEquivalent: "")
         item.tag = target.hashForAction(action)
@@ -189,9 +205,7 @@ struct FinderMenuBuilder {
             item.isEnabled = false
         }
         if action.id == RCAction.copyToID || action.id == RCAction.moveToID {
-            let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
-            let enabled = isHostAppRunning && trigger == .contextualItems && !selected.isEmpty
-            item.isEnabled = enabled
+            let enabled = item.isEnabled
             let folders = target.connection.cachedMenuConfig?.commonDirs ?? []
             if folders.isEmpty {
                 item.title += "…"
@@ -212,31 +226,6 @@ struct FinderMenuBuilder {
                 add(AppLocalization.localized("Choose Folder…"))
                 item.action = nil
                 item.submenu = menu
-            }
-        }
-        if action.id == FinderSyncExt.deleteDirectActionId {
-            let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
-            item.isEnabled = isHostAppRunning && FinderActionTargets.canDelete(
-                trigger: trigger, hasSelection: !selected.isEmpty)
-        }
-        if action.id == "hide" || action.id == "unhide" {
-            item.isEnabled = isHostAppRunning && FinderActionTargets.canSetHidden(trigger: trigger)
-        }
-        if action.id == "checksum" {
-            let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
-            item.isEnabled = isHostAppRunning && target.currentMenuKind == .contextualMenuForItems && !selected.isEmpty
-        }
-        if action.id == RCAction.pgpEncryptID {
-            let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
-            item.isEnabled = isHostAppRunning && target.currentMenuKind == .contextualMenuForItems
-                && !selected.isEmpty && !selected.contains(where: \.hasDirectoryPath)
-        }
-        if RCAction.archiveIDs.contains(action.id) {
-            let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
-            let hasSelection = target.currentMenuKind == .contextualMenuForItems && !selected.isEmpty
-            item.isEnabled = isHostAppRunning && hasSelection
-            if RCAction.archiveExtractionIDs.contains(action.id) {
-                item.isEnabled = item.isEnabled && selected.allSatisfy { ArchiveFormat.suffix(for: $0) != nil }
             }
         }
         return item

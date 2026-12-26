@@ -12,7 +12,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum GeneralSettingsSection {
-    case startup, permissions, management
+    case startup, management
 }
 
 @available(macOS 27, *)
@@ -36,7 +36,7 @@ struct GeneralSettingsTabView: View {
         Group {
             switch section {
             case .startup:
-                SettingsSection(footer: "If you hide the menu bar icon, open Cat again to access settings.") {
+                SettingsSection("Startup & Menu Bar", footer: "If you hide the menu bar icon, open Cat again to access settings.") {
                     SettingsRow {
                         LaunchAtLogin.Toggle { Text(appLocalized: "Launch at login") }
                     }
@@ -44,10 +44,9 @@ struct GeneralSettingsTabView: View {
                         SettingsSwitch("Show icon in menu bar", isOn: $showMenuBarExtra)
                     }
                 }
-            case .permissions:
-                SettingsSection(footer: FinderExtensionStatus.enableInstructions) {
+                SettingsSection("Finder Extension", footer: FinderExtensionStatus.enableInstructions) {
                     SettingsRow {
-                        SettingsItemLabel(title: AppLocalization.localized("Finder Extension"), detail: finderExtensionStatus.description) {
+                        SettingsItemLabel(title: finderExtensionStatus.description) {
                             Image(systemName: finderExtensionStatus.icon).foregroundStyle(finderExtensionStatus.color)
                         }
                         Spacer()
@@ -64,7 +63,7 @@ struct GeneralSettingsTabView: View {
         Group {
             SettingsSection(
                 "Backup",
-                footer: "Backups include app settings and templates. Login items and file associations are managed separately."
+                footer: "Backups include settings and templates. Login items and file associations are managed separately. Back up OpenPGP keys separately before migrating."
             ) {
                 SettingsRow {
                     Text(appLocalized: "Export Settings")
@@ -128,7 +127,7 @@ struct GeneralSettingsTabView: View {
             guard response == .OK, let url = savePanel.url else { return }
             performManagement {
                 try await appState.exportSettings(to: url)
-                return AppLocalization.localized("Settings exported.")
+                return AppLocalization.localized("Settings exported. OpenPGP keys are not included.")
             }
         }
     }

@@ -18,7 +18,11 @@ final class ArchiveBrowserPresenter {
         let controller: ArchiveBrowserWindowController
         if let existing = windows[key] { controller = existing }
         else {
-            controller = ArchiveBrowserWindowController(url: url, extractArchive: extractArchive) { [weak self] in self?.windows[key] = nil }
+            controller = ArchiveBrowserWindowController(
+                url: url, extractArchive: extractArchive,
+                openArchive: { [weak self] in self?.open($0) },
+                onClose: { [weak self] in self?.windows[key] = nil }
+            )
             windows[key] = controller
         }
         controller.showWindow(nil)
@@ -32,18 +36,18 @@ private final class ArchiveBrowserWindowController: NSWindowController, NSWindow
     private let model: ArchiveBrowserModel
     private let onClose: () -> Void
 
-    init(url: URL, extractArchive: @escaping ArchiveExtraction, onClose: @escaping () -> Void) {
+    init(url: URL, extractArchive: @escaping ArchiveExtraction, openArchive: @escaping (URL) -> Void,
+         onClose: @escaping () -> Void) {
         model = ArchiveBrowserModel(url: url, extractArchive: extractArchive)
         self.onClose = onClose
         let window = NSWindow()
-        window.contentViewController = NSHostingController(rootView: ArchiveBrowserView(model: model) { [weak window] in
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.toolbarStyle = .unified
+        window.contentViewController = NSHostingController(rootView: ArchiveBrowserView(model: model, openArchive: openArchive) { [weak window] in
             window?.performClose(nil)
         })
         window.title = url.lastPathComponent
         window.representedURL = url
-        window.titleVisibility = .hidden
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.applyCatChrome()
         window.setContentSize(NSSize(width: 1280, height: 780))
         window.contentMinSize = NSSize(width: 1060, height: 500)
         window.center()

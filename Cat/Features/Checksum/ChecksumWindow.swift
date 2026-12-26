@@ -32,12 +32,13 @@ private final class ChecksumWindowController: NSWindowController, NSWindowDelega
     init(inputs: [ChecksumInput], onClose: @escaping () -> Void) {
         model = ChecksumViewModel(inputs: inputs)
         self.onClose = onClose
-        let window = NSWindow(contentViewController: NSHostingController(rootView: ChecksumView(model: model)))
+        let window = NSWindow()
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.toolbarStyle = .unified
+        window.contentViewController = NSHostingController(rootView: ChecksumView(model: model))
         window.title = AppLocalization.localized("File Checksums")
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.applyCatChrome()
         window.setContentSize(NSSize(width: 720, height: 440))
-        window.minSize = NSSize(width: 620, height: 320)
+        window.contentMinSize = NSSize(width: 620, height: 380)
         window.center()
         super.init(window: window)
         window.delegate = self
@@ -159,6 +160,7 @@ final class ChecksumViewModel: ObservableObject {
 }
 
 private struct ChecksumView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: ChecksumViewModel
 
     var body: some View {
@@ -181,7 +183,7 @@ private struct ChecksumView: View {
                                 Spacer()
                                 Text("\(Int((model.progress * 100).rounded(.down)))%")
                                     .font(.headline.monospacedDigit())
-                                    .contentTransition(.numericText())
+                                    .contentTransition(reduceMotion ? .identity : .numericText())
                             }
                             CatProgressBar(
                                 fraction: model.progress,
@@ -199,17 +201,8 @@ private struct ChecksumView: View {
                     }
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
-                } else {
-                    HStack {
-                        Spacer()
-                        Button(AppLocalization.localized("Copy All")) { model.copy(model.copyText) }
-                            .buttonStyle(.glassProminent)
-                            .disabled(!model.hasResults)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
+                    Divider()
                 }
-                Divider()
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(model.fileGroups) { file in
@@ -223,6 +216,12 @@ private struct ChecksumView: View {
             }
         }
         .frame(minWidth: 610, minHeight: 320)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(AppLocalization.localized("Copy All")) { model.copy(model.copyText) }
+                    .disabled(model.isRunning || !model.hasResults)
+            }
+        }
         .onAppear { model.start() }
     }
 }

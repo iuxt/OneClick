@@ -160,7 +160,7 @@ struct EditFileTypeSheetView: View {
             Button(AppLocalization.localized(isAdding ? "Add" : "Save")) {
                 saveTask = Task { await saveChanges() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
             .keyboardShortcut(.defaultAction)
             .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ext.isEmpty)
         }

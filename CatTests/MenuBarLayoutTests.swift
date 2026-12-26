@@ -18,7 +18,7 @@ struct MenuBarLayoutTests {
         #expect(image.isTemplate)
     }
 
-    @Test func panelShowsOnlyEnabledNonemptyFolders() throws {
+    @Test func nativeMenuUsesShortcutsAndShowsOnlyEnabledNonemptyFolders() throws {
         let suite = "cat-menu-test-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -28,16 +28,27 @@ struct MenuBarLayoutTests {
         )
         let state = AppState(configService: ConfigService(modelContext: ModelContext(container)), menuDefaults: defaults)
         let runtime = RCRuntime(state: state, inputMethods: InputMethodService(defaults: defaults))
-        func panelSize() -> NSSize {
-            NSHostingView(rootView: MenuBarView(runtime: runtime)).fittingSize
+        func makeMenu() -> NSMenu {
+            let menu = NSHostingMenu(rootView: MenuBarView(runtime: runtime))
+            menu.update()
+            return menu
         }
+        let folderTitle = AppLocalization.localized("Common Dir")
         state.showCommonDirs = true
-        let emptySize = panelSize()
-        #expect(emptySize.width == 320)
+        let menu = makeMenu()
+        #expect(menu.item(withTitle: folderTitle) == nil)
+        #expect(menu.item(withTitle: FileTool.openArchive.title)?.keyEquivalent == "o")
+        #expect(menu.item(withTitle: AppLocalization.localized("Settings…"))?.keyEquivalent == ",")
+        #expect(menu.item(withTitle: AppLocalization.localized("Quit"))?.keyEquivalent == "q")
+        for tool in FileTool.allCases {
+            #expect(menu.item(withTitle: tool.title) != nil)
+        }
         state.addCommonDirectory(CommonDir(id: "a", name: "Example", url: URL(fileURLWithPath: "/tmp"), icon: "folder"))
-        #expect(panelSize().height > emptySize.height)
+        let populated = makeMenu()
+        let submenu = try #require(populated.item(withTitle: folderTitle)?.submenu)
+        #expect(submenu.items.map(\.title) == ["Example"])
         state.showCommonDirs = false
-        #expect(panelSize() == emptySize)
+        #expect(makeMenu().item(withTitle: folderTitle) == nil)
     }
 
     @Test func filePickersMatchTheirOperations() throws {

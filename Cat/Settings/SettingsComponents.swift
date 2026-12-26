@@ -200,6 +200,7 @@ struct SettingsCollection<Item: Identifiable, Actions: View, Row: View>: View wh
     var emptyIcon: String = "list.bullet"
     var move: ((IndexSet, Int) -> Void)? = nil
     @ViewBuilder var actions: () -> Actions
+    var groupTitle: (Item) -> String? = { _ in nil }
     @ViewBuilder var row: (Item, Bool) -> Row
 
     @State private var reordering = false
@@ -232,6 +233,16 @@ struct SettingsCollection<Item: Identifiable, Actions: View, Row: View>: View wh
                     if reordering && canReorder {
                         reorderRow(item, index: index)
                     } else {
+                        if let heading = groupTitle(item), index == 0 || heading != groupTitle(items[index - 1]) {
+                            Text(appLocalized: heading)
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 7)
+                                .background(.primary.opacity(0.035))
+                                .accessibilityAddTraits(.isHeader)
+                        }
                         SettingsRow { row(item, false) }
                     }
                 }
@@ -275,6 +286,7 @@ struct SettingsCollection<Item: Identifiable, Actions: View, Row: View>: View wh
             }
             .disabled(index == items.count - 1)
         }
+        .accessibilityElement(children: .contain)
         .background(isTarget ? Color.accentColor.opacity(0.12) : .clear)
         .onGeometryChange(for: CGRect.self) { [reorderSpace] geometry in
             geometry.frame(in: .named(reorderSpace))
@@ -309,10 +321,10 @@ struct SettingsSheet<Content: View, Footer: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack(spacing: 8, content: footer)
+                .buttonStyle(.glass)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 14)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
         .buttonStyle(.bordered)
         .toggleStyle(.switch)
         .pickerStyle(.menu)

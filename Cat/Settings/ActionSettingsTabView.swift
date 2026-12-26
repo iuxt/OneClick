@@ -27,6 +27,16 @@ struct ActionSettingsTabView: View {
 
 struct ActionSettingsList<Actions: View>: View {
     @EnvironmentObject private var appState: AppState
+    private func archiveGroup(_ item: RCAction) -> String? {
+        guard archives else { return nil }
+        if RCAction.destructiveArchiveIDs.contains(item.id) { return "Delete Originals After Success" }
+        if item.id == RCAction.compressZipSeparately.id || item.id == RCAction.compressSevenZipSeparately.id {
+            return "Separate Archives"
+        }
+        if item.id == RCAction.autoExtract.id { return "Extraction Options" }
+        return "Common Actions"
+    }
+
     let archives: Bool
     @ViewBuilder var actions: () -> Actions
 
@@ -35,15 +45,17 @@ struct ActionSettingsList<Actions: View>: View {
             title: "Menu Items",
             items: appState.actionItems(archives: archives),
             move: { appState.moveActions(from: $0, to: $1, archives: archives) },
-            actions: actions
+            actions: actions,
+            groupTitle: { archiveGroup($0) }
         ) { item, reordering in
+            let destructive = RCAction.destructiveArchiveIDs.contains(item.id) || item.id == RCAction.deleteDirect.id
             let detail: String? = switch item.id {
             case RCAction.deleteDirect.id: AppLocalization.localized("Permanently deletes items without moving them to Trash.")
             case RCAction.copyPath.id: AppLocalization.localized("Shift for names only, Option for shell quoting.")
             default: nil
             }
             SettingsItemLabel(title: item.displayName, detail: detail) {
-                Image(systemName: item.icon).foregroundStyle(.secondary)
+                Image(systemName: item.icon).foregroundStyle(destructive ? Color.orange : Color.secondary)
             }
             Spacer(minLength: 8)
             if !reordering {

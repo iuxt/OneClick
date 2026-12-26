@@ -54,10 +54,9 @@ struct CatMenuBarLabel: View {
 
 struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismiss) private var dismiss
     @ObservedObject private var state: AppState
     @ObservedObject private var inputMethods: InputMethodService
-    @State private var finderStatus: FinderExtensionStatus = .unknown
+    @State private var finderStatus: FinderExtensionStatus = .current
     private let runtime: RCRuntime
 
     init(runtime: RCRuntime) {
@@ -67,138 +66,59 @@ struct MenuBarView: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
-            header
-            Divider()
-            VStack(spacing: 1) {
-                ForEach(FileTool.allCases, id: \.self) { tool in
-                    Button {
-                        dismiss()
-                        Task { await runtime.run(tool) }
-                    } label: {
-                        HStack(spacing: 10) {
-                            CatHeaderIcon(symbol: tool.icon, color: tool.color, size: 26)
-                            Text(tool.title)
-                            Spacer(minLength: 0)
-                            if tool == .openArchive {
-                                Text(verbatim: "⌘O").foregroundStyle(.secondary).accessibilityHidden(true)
-                            }
-                        }
-                    }
-                    .buttonStyle(ToolButtonStyle())
-                    .keyboardShortcut(tool == .openArchive ? KeyboardShortcut("o") : nil)
+        Group {
+            switch finderStatus {
+            case .enabled:
+                Label(AppLocalization.localized("Finder Extension Enabled"), systemImage: "checkmark.circle")
+                    .disabled(true)
+            case .disabled:
+                Button(AppLocalization.localized("Enable Finder Extension…"), systemImage: "arrow.up.forward.square") {
+                    FinderExtensionStatus.openSystemSettings()
                 }
-                if state.showCommonDirs && !state.cdirs.isEmpty {
-                    folders
-                }
+                .help(AppLocalization.localized(FinderExtensionStatus.enableInstructions))
+            case .unknown:
+                EmptyView()
             }
-            Divider()
-            HStack(spacing: 10) {
-                CatHeaderIcon(symbol: "character.bubble", color: .purple, size: 26)
-                SettingsSwitch("Automatically switch input methods", isOn: $inputMethods.isEnabled)
-                    .toggleStyle(.switch)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            Divider()
-            footer
         }
-        .padding(8)
-        .frame(width: 320)
-        .background(.regularMaterial)
         .onAppear { finderStatus = .current }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
             finderStatus = .current
         }
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Image("Logo")
-                .resizable().scaledToFit()
-                .frame(width: 28, height: 28)
-                .accessibilityHidden(true)
-            Text(verbatim: "Cat").font(.headline)
-            Spacer(minLength: 4)
-            Group {
-                switch finderStatus {
-                case .enabled:
-                    Label {
-                        Text(appLocalized: "Finder Extension Enabled").foregroundStyle(.secondary)
-                    } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        Divider()
+        ForEach(FileTool.allCases, id: \.self) { tool in
+            if tool == .encrypt { Divider() }
+            Button(tool.title, systemImage: tool.icon) {
+                Task { await runtime.run(tool) }
+            }
+            .keyboardShortcut(tool == .openArchive ? KeyboardShortcut("o") : nil)
+        }
+        Divider()
+        let folders = state.folderMenuItems
+        if !folders.isEmpty {
+            Menu(AppLocalization.localized("Common Dir"), systemImage: "folder") {
+                ForEach(folders, id: \.id) { folder in
+                    Button(folder.name, systemImage: folder.icon.isEmpty ? "folder" : folder.icon) {
+                        guard let path = folder.url else { return }
+                        Task { await runtime.actions.openCommonDirs(target: [path]) }
                     }
-                case .disabled:
-                    Button {
-                        dismiss()
-                        FinderExtensionStatus.openSystemSettings()
-                    } label: {
-                        Label(AppLocalization.localized("Enable Finder Extension…"), systemImage: "arrow.up.forward.square")
-                    }
-                    .buttonStyle(.link)
-                    .help(AppLocalization.localized(FinderExtensionStatus.enableInstructions))
-                case .unknown:
-                    EmptyView()
+                    .help(folder.url ?? folder.name)
                 }
             }
-            .font(.callout)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-    }
-
-    private var folders: some View {
-        Menu {
-            ForEach(state.cdirs, id: \.id) { folder in
-                Button {
-                    dismiss()
-                    Task { await runtime.actions.openCommonDirs(target: [folder.url.path]) }
-                } label: {
-                    Label(folder.displayName, systemImage: folder.icon.isEmpty ? "folder" : folder.icon)
-                }
-                .help(folder.url.path)
-            }
-        } label: {
-            HStack(spacing: 10) {
-                CatHeaderIcon(symbol: "folder", color: .blue, size: 26)
-                Text(appLocalized: "Common Dir")
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+        Toggle(AppLocalization.localized("Automatically switch input methods"), isOn: $inputMethods.isEnabled)
+        Divider()
+        Button(AppLocalization.localized("Settings…"), systemImage: "gearshape") {
+            showSettingsWindow(openWindow: openWindow)
+        }
+        .keyboardShortcut(",")
+        Button(AppLocalization.localized("Quit"), systemImage: "power") {
+            runtime.connection.sendQuit()
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                NSApp.terminate(nil)
             }
         }
-        .menuStyle(.button)
-        .buttonStyle(ToolButtonStyle())
-        .menuIndicator(.hidden)
-    }
-
-    private var footer: some View {
-        HStack {
-            Button {
-                dismiss()
-                showSettingsWindow(openWindow: openWindow)
-            } label: {
-                Label(AppLocalization.localized("Settings"), systemImage: "gearshape")
-            }
-            .keyboardShortcut(",")
-
-            Spacer()
-
-            Button {
-                dismiss()
-                runtime.connection.sendQuit()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(1))
-                    NSApp.terminate(nil)
-                }
-            } label: {
-                Label(AppLocalization.localized("Quit"), systemImage: "power")
-            }
-            .keyboardShortcut("q")
-        }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .keyboardShortcut("q")
     }
 }
 
@@ -213,30 +133,4 @@ private extension FileTool {
         case .decrypt: "lock.open"
         }
     }
-
-    var color: Color {
-        switch self {
-        case .openArchive, .compress: .orange
-        case .checksums: .blue
-        case .encrypt, .decrypt, .verify: .teal
-        }
-    }
-}
-
-private struct ToolButtonStyle: ButtonStyle {
-    @State private var hovering = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(.primary.opacity(configuration.isPressed ? 0.12 : hovering ? 0.06 : 0),
-                        in: .rect(cornerRadius: 8))
-            .contentShape(.rect)
-            .onHover { hovering = $0 }
-    }
-}
-
-#Preview {
-    MenuBarView(runtime: RCRuntime())
 }

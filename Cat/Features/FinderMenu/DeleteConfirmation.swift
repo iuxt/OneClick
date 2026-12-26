@@ -13,11 +13,33 @@ import Foundation
 @MainActor
 protocol DeleteConfirmationProviding: AnyObject {
     func confirmPermanentDelete(paths: [String]) -> Bool
+    func confirmArchiveDeletion(urls: [URL], extracting: Bool) -> Bool
 }
 
 @MainActor
 final class AlertDeleteConfirmation: DeleteConfirmationProviding {
     private let previewLimit = 5
+
+    func confirmArchiveDeletion(urls: [URL], extracting: Bool) -> Bool {
+        guard !urls.isEmpty else { return false }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        let title = extracting ? "Delete archives after extraction?" : "Delete originals after compression?"
+        alert.messageText = AppLocalization.localized(title)
+        var lines = [String(format: AppLocalization.localized("Selected items: %lld"), Int64(urls.count))]
+        lines += urls.prefix(previewLimit).map(\.path)
+        if urls.count > previewLimit {
+            lines.append(String(format: AppLocalization.localized("...and %lld more"), Int64(urls.count - previewLimit)))
+        }
+        if extracting { lines.append(AppLocalization.localized("All parts of split archives will also be deleted.")) }
+        lines.append(AppLocalization.localized("This cannot be undone and will not move items to Trash."))
+        alert.informativeText = lines.joined(separator: "\n")
+        alert.addButton(withTitle: AppLocalization.localized("Cancel")).keyEquivalent = "\r"
+        let proceed = alert.addButton(withTitle: AppLocalization.localized(extracting ? "Extract and Delete Archive" : "Compress and Delete"))
+        proceed.hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
+    }
 
     func confirmPermanentDelete(paths: [String]) -> Bool {
         NSApp.activate(ignoringOtherApps: true)

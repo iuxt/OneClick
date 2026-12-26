@@ -4,9 +4,12 @@ import SwiftUI
 
 struct ArchiveBrowserView: View {
     @ObservedObject var model: ArchiveBrowserModel
+    var openArchive: ((URL) -> Void)? = nil
     let close: () -> Void
+    @State private var showsErrorDetails = false
     @State private var password = ""
     @FocusState private var passwordFocused: Bool
+    @FocusState private var searchFocused: Bool
     @State private var quickLookURL: URL?
     @State private var previewProgressVisible = false
     @State private var showsPreview = true
@@ -16,95 +19,107 @@ struct ArchiveBrowserView: View {
 
     private var busy: Bool { model.loading || model.extracting || model.dragExtracting || model.verifying }
     private var canQuickLook: Bool {
-        model.previewURL != nil && !model.previewing && !model.loading && model.error == nil
+        model.hasCurrentPreview
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            if ArchiveFormat.suffix(for: model.url) == "zip" {
-                HStack {
-                    Picker(AppLocalization.localized("Filename Encoding"), selection: Binding(
-                        get: { model.encoding }, set: model.changeEncoding
-                    )) {
-                        ForEach(ArchiveNameEncoding.allCases, id: \.self) { encoding in
-                            Text(encoding.title).tag(encoding)
-                        }
-                    }
-                    .fixedSize()
-                    .disabled(busy)
-                    Spacer()
+        workspace
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle(Text(verbatim: model.url.lastPathComponent))
+            .navigationSubtitle(Text(verbatim: model.url.deletingLastPathComponent().path))
+            .toolbar { archiveToolbar }
+            .searchable(text: $model.search, placement: .toolbar, prompt: Text(appLocalized: "Search Archive"))
+            .searchFocused($searchFocused)
+            .onKeyPress(keys: ["f"], phases: .down) { event in
+                guard event.modifiers == .command else { return .ignored }
+                searchFocused = true
+                return .handled
+            }
+            .overlay(alignment: .bottomTrailing) {
+                VStack(alignment: .trailing, spacing: 8) {
+                    archiveNotice
+                    if model.error == nil { previewNotice }
+                    if model.needsPassword && model.error == nil { passwordPrompt }
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 12)
+                .padding(24)
             }
-            Divider()
-            workspace
-                .padding(.horizontal, 24)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.primary.opacity(0.025))
-        }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .bottomTrailing) {
-            VStack(alignment: .trailing, spacing: 8) {
-                archiveNotice
-                if model.error == nil { previewNotice }
-                if model.needsPassword { passwordPrompt }
+            .task { model.load() }
+            .task(id: model.previewing) {
+                previewProgressVisible = false
+                guard model.previewing else { return }
+                do { try await Task.sleep(for: .milliseconds(150)) }
+                catch { return }
+                previewProgressVisible = true
             }
-            .padding(24)
-        }
-        .buttonStyle(.bordered)
-        .task { model.load() }
-        .task(id: model.previewing) {
-            previewProgressVisible = false
-            guard model.previewing else { return }
-            do { try await Task.sleep(for: .milliseconds(150)) }
-            catch { return }
-            previewProgressVisible = true
-        }
-        .onChange(of: model.selection) { model.showPreview() }
-        .quickLookPreview($quickLookURL)
-        .onChange(of: model.loading) { if model.loading { quickLookURL = nil } }
+            .onChange(of: model.selection) {
+                quickLookURL = nil
+                model.showPreview()
+            }
+            .quickLookPreview($quickLookURL)
+            .onChange(of: model.loading) {
+                if model.loading {
+                    quickLookURL = nil
+                    showsErrorDetails = false
+                }
+            }
     }
 
-    private var header: some View {
-        HStack(spacing: 14) {
-            CatHeaderIcon(symbol: "archivebox", color: .orange)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(model.url.lastPathComponent)
-                    .font(.system(size: 24, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .accessibilityAddTraits(.isHeader)
-                Text(model.url.deletingLastPathComponent().path)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+    @ToolbarContentBuilder private var archiveToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button(AppLocalization.localized("Refresh"), systemImage: "arrow.clockwise") { model.reload() }
+                .keyboardShortcut("r")
+                .help(AppLocalization.localized("Refresh"))
+                .disabled(busy || model.needsPassword)
+            viewOptions
+            if !showsPreview {
+                Button(AppLocalization.localized("Quick Look"), systemImage: "eye", action: openQuickLook)
+                    .help(AppLocalization.localized("Quick Look"))
+                    .disabled(!canQuickLook)
             }
-            .help(model.url.path)
-            Spacer(minLength: 16)
+            Button(AppLocalization.localized(showsPreview ? "Hide Preview" : "Show Preview"), systemImage: "sidebar.right") {
+                showsPreview.toggle()
+            }
+            .keyboardShortcut("p", modifiers: [.command, .shift])
+            .help(AppLocalization.localized(showsPreview ? "Hide Preview" : "Show Preview"))
+            .disabled(model.error != nil)
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItemGroup(placement: .primaryAction) {
             Button(AppLocalization.localized("Verify Archive"), systemImage: "checkmark.shield") { model.verify() }
-                .disabled(busy)
-            Button(AppLocalization.localized("Extract Selected…"), systemImage: "square.and.arrow.down") {
-                Task {
-                    let panel = NSOpenPanel()
-                    panel.title = AppLocalization.localized("Extract Selected…")
-                    panel.canChooseFiles = false
-                    panel.canChooseDirectories = true
-                    panel.canCreateDirectories = true
-                    panel.directoryURL = model.url.deletingLastPathComponent()
-                    if await panel.begin() == .OK, let folder = panel.url { model.extractSelected(into: folder) }
-                }
-            }
-            .disabled(busy || model.error != nil || model.selectedIDs.isEmpty)
-            Button(AppLocalization.localized("Extract All…"), systemImage: "archivebox") { model.extract(closeWindow: close) }
-                .buttonStyle(.borderedProminent)
+                .help(AppLocalization.localized("Verify Archive"))
+                .disabled(busy || model.error != nil)
+            Button(AppLocalization.localized("Extract Selected…"), systemImage: "square.and.arrow.down", action: chooseDestination)
+                .help(AppLocalization.localized("Extract Selected…"))
+                .disabled(busy || model.error != nil || model.selectedIDs.isEmpty)
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button(AppLocalization.localized("Extract All Here")) { model.extract(closeWindow: close) }
+                .help(model.url.deletingLastPathComponent().path)
                 .disabled(busy || model.error != nil)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 14)
+    }
+
+    private func chooseDestination() {
+        let panel = NSOpenPanel()
+        panel.title = AppLocalization.localized("Extract Selected…")
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.directoryURL = model.url.deletingLastPathComponent()
+        panel.begin { response in
+            if response == .OK, let folder = panel.url { model.extractSelected(into: folder) }
+        }
+    }
+
+    private var encodingPicker: some View {
+        Picker(AppLocalization.localized("Filename Encoding"), selection: Binding(
+            get: { model.encoding }, set: model.changeEncoding
+        )) {
+            ForEach(ArchiveNameEncoding.allCases, id: \.self) { encoding in
+                Text(encoding.title).tag(encoding)
+            }
+        }
+        .disabled(busy)
     }
 
     @ViewBuilder private var archiveNotice: some View {
@@ -137,9 +152,6 @@ struct ArchiveBrowserView: View {
                     guard !Task.isCancelled else { return }
                     model.clearVerificationResult()
                 }
-        } else if let error = model.error {
-            let retry: (() -> Void)? = model.needsPassword ? nil : { model.reload() }
-            resultNotice(AppLocalization.localized("Unable to Open Archive"), detail: error, retry: retry)
         }
     }
 
@@ -167,7 +179,7 @@ struct ArchiveBrowserView: View {
 
     private func resultNotice(_ message: String, detail: String? = nil,
                               symbol: String = "exclamationmark.circle.fill", tint: Color = .red,
-                              dismiss: (() -> Void)? = nil, retry: (() -> Void)? = nil) -> some View {
+                              dismiss: (() -> Void)? = nil) -> some View {
         noticeCard {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: symbol)
@@ -185,11 +197,6 @@ struct ArchiveBrowserView: View {
                             .lineLimit(4)
                             .help(detail)
                             .textSelection(.enabled)
-                    }
-                    if let retry {
-                        Button(AppLocalization.localized("Retry"), action: retry)
-                            .controlSize(.small)
-                            .padding(.top, 4)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -244,89 +251,103 @@ struct ArchiveBrowserView: View {
 
     @ViewBuilder private var workspace: some View {
         if !model.loading && model.error == nil {
-            ArchiveBrowserSplitView(showsPreview: showsPreview) {
+            HSplitView {
                 contentsPanel
-            } preview: {
-                previewPanel
+                    .frame(minWidth: 490, idealWidth: 620, maxWidth: .infinity, maxHeight: .infinity)
+                if showsPreview {
+                    previewPanel
+                        .frame(minWidth: 320, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
+        } else if let error = model.error, !model.loading {
+            VStack(spacing: 16) {
+                if model.needsPassword {
+                    passwordPrompt
+                    Text(error).foregroundStyle(.secondary).textSelection(.enabled)
+                } else {
+                    Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.orange)
+                    Text(appLocalized: "Unable to Open Archive").font(.title2.bold())
+                    Text(error.components(separatedBy: .newlines).first ?? error)
+                        .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .lineLimit(3).textSelection(.enabled)
+                }
+                if !model.needsPassword && ArchiveFormat.suffix(for: model.url) == "zip" {
+                    encodingPicker.fixedSize()
+                }
+                HStack {
+                    if !model.needsPassword {
+                        Button(AppLocalization.localized("Retry")) { model.reload() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    if let openArchive {
+                        Button(AppLocalization.localized("Open Archive…")) {
+                            Task {
+                                guard let url = await FileTool.openArchive.chooseFiles().first else { return }
+                                if url.standardizedFileURL == model.url.standardizedFileURL { model.reload() }
+                                else {
+                                    openArchive(url)
+                                    close()
+                                }
+                            }
+                        }
+                    }
+                    Button(AppLocalization.localized("View Details…")) { showsErrorDetails = true }
+                        .popover(isPresented: $showsErrorDetails) {
+                            ScrollView {
+                                Text(error).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .frame(width: 420, height: 140).padding()
+                        }
+                }
+            }
+            .frame(maxWidth: 540)
+            .task(id: error) { AccessibilityNotification.Announcement(error).post() }
         } else {
             Color.clear
         }
     }
 
     private var contentsPanel: some View {
-        CatPanel {
-            VStack(spacing: 0) {
-                VStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Text(appLocalized: "Archive Contents")
-                            .font(.headline)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer(minLength: 4)
-                        if !showsPreview { quickLookButton }
-                        Button(AppLocalization.localized("Refresh"), systemImage: "arrow.clockwise") { model.reload() }
-                            .labelStyle(.iconOnly)
-                            .help(AppLocalization.localized("Refresh"))
-                            .disabled(busy)
-                        viewOptions
-                        Button(AppLocalization.localized(showsPreview ? "Hide Preview" : "Show Preview"), systemImage: "sidebar.right") {
-                            showsPreview.toggle()
-                        }
-                        .labelStyle(.iconOnly)
-                        .help(AppLocalization.localized(showsPreview ? "Hide Preview" : "Show Preview"))
-                    }
-
-                    HStack(spacing: 8) {
-                        searchField
-                        Picker(AppLocalization.localized("Filter:"), selection: $model.filter) {
-                            ForEach(ArchiveEntryFilter.allCases, id: \.self) { filter in
-                                Text(appLocalized: filter.rawValue).tag(filter)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .fixedSize()
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Picker(AppLocalization.localized("Filter:"), selection: $model.filter) {
+                    ForEach(ArchiveEntryFilter.allCases, id: \.self) { filter in
+                        Text(appLocalized: filter.rawValue).tag(filter)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                Divider()
-
-                ArchiveOutlineView(model: model, expansionRequest: expansionRequest, expandAll: expandAll,
-                                   showsCreatedDate: showsCreatedDate, quickLook: openQuickLook)
-                    .overlay {
-                        if model.outline.roots.isEmpty {
-                            if model.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                ContentUnavailableView(AppLocalization.localized("No Files"), systemImage: "folder")
-                            } else {
-                                ContentUnavailableView.search(text: model.search)
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .fixedSize()
+                Spacer(minLength: 4)
+                if ArchiveFormat.suffix(for: model.url) == "zip" {
+                    ViewThatFits(in: .horizontal) {
+                        encodingPicker.fixedSize()
+                        encodingPicker.labelsHidden()
+                    }
+                    .help(AppLocalization.localized("Filename Encoding"))
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            Divider()
+            ArchiveOutlineView(model: model, expansionRequest: expansionRequest, expandAll: expandAll,
+                               showsCreatedDate: showsCreatedDate, quickLook: openQuickLook)
+                .overlay {
+                    if model.outline.roots.isEmpty {
+                        if model.isFiltering {
+                            ContentUnavailableView {
+                                Label(AppLocalization.localized("No matching items"), systemImage: "line.3.horizontal.decrease.circle")
+                            } actions: {
+                                Button(AppLocalization.localized("Show All")) { model.resetFilters() }
                             }
+                        } else {
+                            ContentUnavailableView(AppLocalization.localized("No Files"), systemImage: "folder")
                         }
                     }
-
-                Divider()
-                contentsFooter
-            }
+                }
+            Divider()
+            contentsFooter
         }
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(AppLocalization.localized("Search Archive"), text: $model.search)
-                .textFieldStyle(.plain)
-            if !model.search.isEmpty {
-                Button(AppLocalization.localized("Clear Search"), systemImage: "xmark.circle.fill") { model.search = "" }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.horizontal, 9)
-        .frame(height: 27)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
     }
 
     private var viewOptions: some View {
@@ -342,13 +363,10 @@ struct ArchiveBrowserView: View {
             Divider()
             Toggle(AppLocalization.localized("Date Created"), isOn: $showsCreatedDate)
         } label: {
-            Image(systemName: "ellipsis")
-                .frame(width: 18, height: 18)
-                .accessibilityLabel(AppLocalization.localized("View Options"))
+            Label(AppLocalization.localized("View Options"), systemImage: "ellipsis.circle")
         }
-        .menuIndicator(.hidden)
-        .fixedSize()
         .help(AppLocalization.localized("View Options"))
+        .disabled(model.error != nil || model.loading)
     }
 
     private func requestExpansion(_ expanded: Bool) {
@@ -358,7 +376,12 @@ struct ArchiveBrowserView: View {
 
     private var contentsFooter: some View {
         HStack(spacing: 10) {
-            Text(String(format: AppLocalization.localized("%lld files, %lld folders"), Int64(model.fileCount), Int64(model.folderCount)))
+            if model.isFiltering {
+                Text(String(format: AppLocalization.localized("%lld matches out of %lld items"),
+                            Int64(model.outline.roots.count), Int64(model.entries.count)))
+            } else {
+                Text(String(format: AppLocalization.localized("%lld files, %lld folders"), Int64(model.fileCount), Int64(model.folderCount)))
+            }
             if !model.selectedIDs.isEmpty {
                 Text(String(format: AppLocalization.localized("%lld selected"), Int64(model.selectedIDs.count)))
             }
@@ -373,30 +396,25 @@ struct ArchiveBrowserView: View {
     }
 
     private var previewPanel: some View {
-        CatPanel {
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Text(appLocalized: "File Preview")
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    quickLookButton
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                Divider()
-                if let entry = model.selectedEntry, !entry.isDirectory {
-                    previewFileInfo(entry)
-                    Divider()
-                }
-                preview
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text(appLocalized: "File Preview")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(AppLocalization.localized("Quick Look"), systemImage: "eye", action: openQuickLook)
+                    .disabled(!canQuickLook)
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            Divider()
+            if let entry = model.selectedEntry, !entry.isDirectory {
+                previewFileInfo(entry)
+                Divider()
+            }
+            preview
         }
-    }
-
-    private var quickLookButton: some View {
-        Button(AppLocalization.localized("Quick Look"), systemImage: "eye", action: openQuickLook)
-            .disabled(!canQuickLook)
+        .background(.background)
     }
 
     private func previewFileInfo(_ entry: ArchiveEntry) -> some View {
@@ -439,6 +457,12 @@ struct ArchiveBrowserView: View {
         if model.selectedIDs.count > 1 {
             ContentUnavailableView(String(format: AppLocalization.localized("%lld selected"), Int64(model.selectedIDs.count)),
                                    systemImage: "doc.on.doc")
+        } else if model.outline.roots.isEmpty {
+            Color.clear
+        } else if !model.hasCurrentPreview {
+            if !model.previewing && model.selectedEntry?.isDirectory != false {
+                ContentUnavailableView(AppLocalization.localized("Select a File to Preview"), systemImage: "doc.text.magnifyingglass")
+            }
         } else if let text = model.previewText {
             ArchiveTextPreview(text: text)
         } else if let image = model.previewImage {
@@ -450,8 +474,6 @@ struct ArchiveBrowserView: View {
             } description: {
                 Text(appLocalized: "Open Quick Look to preview this file.")
             }
-        } else if !model.previewing && model.selectedEntry?.isDirectory != false {
-            ContentUnavailableView(AppLocalization.localized("Select a File to Preview"), systemImage: "doc.text.magnifyingglass")
         }
     }
 
@@ -470,70 +492,6 @@ struct ArchiveBrowserView: View {
         password = ""
         model.load(password: value)
         model.showPreview()
-    }
-}
-
-private struct ArchiveBrowserSplitView<Contents: View, Preview: View>: View {
-    let showsPreview: Bool
-    @ViewBuilder var contents: () -> Contents
-    @ViewBuilder var preview: () -> Preview
-    @State private var contentsFraction: CGFloat = 0.5
-    @State private var hoveringDivider = false
-    @GestureState private var dragOffset: CGFloat = 0
-    private let dividerWidth: CGFloat = 12
-
-    var body: some View {
-        GeometryReader { geometry in
-            let available = max(1, geometry.size.width - dividerWidth)
-            let baseWidth = clampedContentsWidth(available * contentsFraction, available: available)
-            let contentsWidth = clampedContentsWidth(baseWidth + dragOffset, available: available)
-
-            HStack(spacing: 0) {
-                contents()
-                    .frame(width: showsPreview ? contentsWidth : geometry.size.width)
-
-                if showsPreview {
-                    divider(width: baseWidth, available: available)
-                    preview()
-                        .frame(width: available - contentsWidth)
-                }
-            }
-            .frame(height: geometry.size.height)
-        }
-        .onChange(of: showsPreview) { if !showsPreview { hoveringDivider = false } }
-    }
-
-    private func divider(width: CGFloat, available: CGFloat) -> some View {
-        Rectangle()
-            .fill(hoveringDivider || dragOffset != 0 ? Color.accentColor.opacity(0.55) : Color.secondary.opacity(0.18))
-            .frame(width: 1)
-            .frame(width: dividerWidth)
-            .frame(maxHeight: .infinity)
-            .contentShape(.rect)
-            .pointerStyle(.columnResize)
-            .onHover { hoveringDivider = $0 }
-            .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .updating($dragOffset) { value, offset, _ in offset = value.translation.width }
-                    .onEnded { value in resize(to: width + value.translation.width, available: available) }
-            )
-            .accessibilityLabel(AppLocalization.localized("Resize Preview"))
-            .accessibilityValue(Text(1 - width / available, format: .percent.precision(.fractionLength(0))))
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: resize(to: width - 32, available: available)
-                case .decrement: resize(to: width + 32, available: available)
-                @unknown default: break
-                }
-            }
-    }
-
-    private func resize(to width: CGFloat, available: CGFloat) {
-        contentsFraction = clampedContentsWidth(width, available: available) / available
-    }
-
-    private func clampedContentsWidth(_ width: CGFloat, available: CGFloat) -> CGFloat {
-        min(max(490, width), max(0, available - 320))
     }
 }
 

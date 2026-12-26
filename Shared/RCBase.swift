@@ -223,12 +223,16 @@ extension RCAction {
         "compress-zip-separately-and-delete", "compress-7z-separately-and-delete",
         "compress-zip-encrypted", "compress-7z-encrypted",
     ])
+    nonisolated static let destructiveArchiveIDs: Set<String> = [
+        "compress-zip-and-delete", "compress-7z-and-delete", "compress-zip-separately-and-delete",
+        "compress-7z-separately-and-delete", "extract-and-delete",
+    ]
     var isArchive: Bool { Self.archiveIDs.contains(id) }
 
     nonisolated static let copyToID = "copy-to"
     nonisolated static let moveToID = "move-to"
     static let copyTo = RCAction(id: copyToID, name: "Copy To", idx: 20, icon: "doc.on.doc")
-    static let moveTo = RCAction(id: moveToID, name: "Move To", idx: 21, icon: "folder.badge.arrow.forward")
+    static let moveTo = RCAction(id: moveToID, name: "Move To", idx: 21, icon: "folder")
     static let copyPath = RCAction(id: "copy-path", name: "Copy Path", enabled: true, idx: 0, icon: "doc.on.doc")
     static let deleteDirect = RCAction(id: "delete-direct", name: "Delete Direct", enabled: true, idx: 1, icon: "trash")
     static let hideFileDir = RCAction(id: "hide", name: "Hide", enabled: false, idx: 2, icon: "eye.slash")
@@ -245,11 +249,11 @@ extension RCAction {
     static let compress = RCAction(id: "compress", name: "Compress…", idx: 10, icon: "archivebox")
     static let compressZipSeparately = RCAction(id: "compress-zip-separately", name: "Compress to Separate ZIPs", idx: 11, icon: "archivebox")
     static let compressSevenZipSeparately = RCAction(id: "compress-7z-separately", name: "Compress to Separate 7Zs", idx: 12, icon: "archivebox")
-    static let compressZipAndDelete = RCAction(id: "compress-zip-and-delete", name: "Compress to ZIP and Delete Originals", idx: 13, icon: "archivebox")
-    static let compressSevenZipAndDelete = RCAction(id: "compress-7z-and-delete", name: "Compress to 7Z and Delete Originals", idx: 14, icon: "archivebox")
-    static let compressZipSeparatelyAndDelete = RCAction(id: "compress-zip-separately-and-delete", name: "Compress to Separate ZIPs and Delete Originals", idx: 15, icon: "archivebox")
-    static let compressSevenZipSeparatelyAndDelete = RCAction(id: "compress-7z-separately-and-delete", name: "Compress to Separate 7Zs and Delete Originals", idx: 16, icon: "archivebox")
-    static let extractAndDelete = RCAction(id: "extract-and-delete", name: "Extract and Delete Archive", idx: 17, icon: "shippingbox")
+    static let compressZipAndDelete = RCAction(id: "compress-zip-and-delete", name: "Compress to ZIP and Delete Originals", enabled: false, idx: 13, icon: "exclamationmark.triangle")
+    static let compressSevenZipAndDelete = RCAction(id: "compress-7z-and-delete", name: "Compress to 7Z and Delete Originals", enabled: false, idx: 14, icon: "exclamationmark.triangle")
+    static let compressZipSeparatelyAndDelete = RCAction(id: "compress-zip-separately-and-delete", name: "Compress to Separate ZIPs and Delete Originals", enabled: false, idx: 15, icon: "exclamationmark.triangle")
+    static let compressSevenZipSeparatelyAndDelete = RCAction(id: "compress-7z-separately-and-delete", name: "Compress to Separate 7Zs and Delete Originals", enabled: false, idx: 16, icon: "exclamationmark.triangle")
+    static let extractAndDelete = RCAction(id: "extract-and-delete", name: "Extract and Delete Archive", enabled: false, idx: 17, icon: "exclamationmark.triangle")
     static let autoExtract = RCAction(id: "auto-extract", name: "Auto Extract", idx: 18, icon: "shippingbox")
     static let pgpEncrypt = RCAction(id: pgpEncryptID, name: "Sign/Encrypt with PGP…", idx: 19, icon: "lock.doc")
 

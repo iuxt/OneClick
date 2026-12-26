@@ -6,7 +6,7 @@ import SwiftUI
 struct ArchiveFormState {
     var format = ArchiveCompressionFormat(rawValue: UserDefaults.group.string(forKey: "archiveCompressionFormat") ?? "") ?? .zip
     var level = ArchiveCompressionLevel.loadDefault(from: .group)
-    var encrypted = false
+    var encrypted: Bool { !password.isEmpty || !confirmation.isEmpty }
     var password = ""
     var confirmation = ""
     var splitVolumes = false
@@ -56,7 +56,8 @@ struct ArchiveFormState {
     }
 
     var passwordError: String? {
-        guard encrypted, !password.isEmpty else { return nil }
+        guard encrypted else { return nil }
+        if password.isEmpty { return AppLocalization.localized("Enter the password first.") }
         if password.utf8.count > 1_024 || password.contains(where: { $0 == "\n" || $0 == "\r" || $0 == "\0" }) {
             return ArchiveError.invalidPassword.localizedDescription
         }
@@ -168,7 +169,6 @@ struct ArchiveView: View {
                 .controlSize(pendingRow?.needsConfiguration == true ? .regular : .large)
                 .padding(.horizontal, pendingRow?.needsConfiguration == true ? 14 : 20)
                 .padding(.vertical, pendingRow?.needsConfiguration == true ? 10 : 14)
-                .background(.bar)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
             }
         }
@@ -183,7 +183,6 @@ struct ArchiveView: View {
         .onChange(of: pendingRow?.id) { form.clearPassword() }
         .onChange(of: form.format) {
             if !form.format.supportsPassword {
-                form.encrypted = false
                 form.clearPassword()
             }
             if !form.format.supportsVolumes {
@@ -191,9 +190,6 @@ struct ArchiveView: View {
                 form.volumeSizeText = ""
             }
             if form.format != .sevenZip { form.windowsSelfExtracting = false }
-        }
-        .onChange(of: form.encrypted) {
-            if !form.encrypted { form.clearPassword() }
         }
     }
 
@@ -243,6 +239,9 @@ struct ArchiveView: View {
 
     private func submit() {
         guard canSubmit, let row = pendingRow else { return }
+        if row.needsConfiguration && form.deletesSourcesAfterSuccess {
+            guard AlertDeleteConfirmation().confirmArchiveDeletion(urls: row.request.urls, extracting: false) else { return }
+        }
         let options = form
         let password = options.encrypted ? options.password : nil
         form.clearPassword()
@@ -353,12 +352,14 @@ private struct ArchiveFormatPicker: View {
         .controlSize(.regular)
         .glassEffect(.regular.interactive(), in: Capsule())
         .accessibilityLabel(AppLocalization.localized("Archive Format"))
+        .accessibilityValue(format.rawValue)
         .padding(.trailing, 8)
         .frame(maxHeight: .infinity)
     }
 }
 
 private struct ArchiveActivityView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var activity: ArchiveViewModel.Activity
     let cancel: () -> Void
 
@@ -378,7 +379,7 @@ private struct ArchiveActivityView: View {
                     Text(percentageText)
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
-                        .contentTransition(.numericText())
+                        .contentTransition(reduceMotion ? .identity : .numericText())
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -403,7 +404,7 @@ private struct ArchiveActivityView: View {
             .accessibilityLabel(AppLocalization.localized("Cancel"))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.smooth(duration: 0.25), value: activity.state.overallFraction)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: activity.state.overallFraction)
     }
 
     private var percentageText: String {
@@ -513,12 +514,19 @@ private struct ArchiveCompressionForm: View {
                 .controlSize(.regular)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    if form.format == .zip {
+                    if !form.format.supportsPassword {
+                        Label(AppLocalization.localized("TAR.GZ does not support passwords."), systemImage: "lock.open")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else if !form.encrypted {
+                        Label(AppLocalization.localized("Not encrypted. Enter a password to encrypt."), systemImage: "lock.open")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    if form.format == .zip && !form.password.isEmpty {
                         Toggle(AppLocalization.localized("Use AES-256 Encryption"), isOn: $form.zipUsesAES256)
-                            .disabled(form.password.isEmpty)
                     } else if form.format == .sevenZip {
-                        Toggle(AppLocalization.localized("Encrypt File Names"), isOn: $form.encryptFileNames)
-                            .disabled(form.password.isEmpty)
+                        if !form.password.isEmpty {
+                            Toggle(AppLocalization.localized("Encrypt File Names"), isOn: $form.encryptFileNames)
+                        }
                         Toggle(AppLocalization.localized("Solid Compression"), isOn: $form.solid)
                         Toggle(AppLocalization.localized("Windows Self-Extracting Archive"), isOn: $form.windowsSelfExtracting)
                     }
@@ -546,13 +554,23 @@ private struct ArchiveCompressionForm: View {
                         .accessibilityHint(form.format == .tarGzip ? AppLocalization.localized(tarMetadataHelp) : "")
                 }
                 Toggle(AppLocalization.localized("Verify After Compression"), isOn: $form.verifyAfterCompression)
-                Toggle(AppLocalization.localized("Delete Source Files After Compression"), isOn: $form.deletesSourcesAfterSuccess)
                 Toggle(AppLocalization.localized("Compress Each Item Separately"), isOn: $form.separately)
+                Divider()
+                Toggle(isOn: $form.deletesSourcesAfterSuccess) {
+                    Label {
+                        Text(appLocalized: "Delete Source Files After Compression")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                }
+                if form.deletesSourcesAfterSuccess {
+                    Text(appLocalized: "This cannot be undone and will not move items to Trash.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
             .padding(.horizontal, 2)
         }
         .toggleStyle(.checkbox)
-        .onChange(of: form.password) { form.encrypted = !form.password.isEmpty }
         .onChange(of: form.diskImageFormat) {
             if form.diskImageFormat == .readOnly { form.level = .store }
             else if form.level == .store { form.level = .normal }

@@ -45,7 +45,7 @@ final class AppState: ObservableObject, ActionStateProviding {
     }
 
     var foldArchivesMenu: Bool {
-        get { menuDefaults.object(forKey: "foldArchivesMenu") as? Bool ?? false }
+        get { menuDefaults.object(forKey: "foldArchivesMenu") as? Bool ?? true }
         set { setMenuPreference(newValue, forKey: "foldArchivesMenu") }
     }
 

@@ -59,7 +59,7 @@ struct GeneratePGPKeySheet: View {
                 .disabled(generating)
             Button(AppLocalization.localized("Generate Key Pair"), action: generate)
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .disabled(!canGenerate)
         }
         .interactiveDismissDisabled(generating)

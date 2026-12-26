@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import SwiftData
@@ -5,6 +6,39 @@ import SwiftData
 
 @MainActor
 struct MenuCompatibilityTests {
+    @Test func defaultActionsMatchResetAndHaveWorkingIcons() {
+        let defaults = ActionEntity.createDefaultActions()
+        #expect(defaults.map(\.id) == RCAction.all.map(\.id))
+        #expect(defaults.map(\.isEnabled) == RCAction.all.map(\.enabled))
+        #expect(defaults.filter { RCAction.destructiveArchiveIDs.contains($0.id) && !$0.isEnabled }.count == 5)
+        for action in defaults {
+            #expect(NSImage(systemSymbolName: action.icon, accessibilityDescription: nil) != nil)
+        }
+        var old = RCAction.moveTo
+        old.icon = "folder.badge.arrow.forward"
+        old.enabled = false
+        let updated = ConfigService.migratedActions([old])
+        #expect(updated.first?.icon == RCAction.moveTo.icon)
+        #expect(updated.first?.enabled == false)
+    }
+
+    @Test func contextualActionsMatchSelection() {
+        let archive = URL(fileURLWithPath: "/a.zip", isDirectory: false)
+        let file = URL(fileURLWithPath: "/b.txt", isDirectory: false)
+        let folder = URL(fileURLWithPath: "/folder.zip", isDirectory: true)
+        for id in RCAction.archiveExtractionIDs {
+            #expect(FinderActionTargets.visible(id, trigger: .contextualItems, selected: [archive]))
+            #expect(!FinderActionTargets.visible(id, trigger: .contextualItems, selected: [archive, file]))
+            #expect(!FinderActionTargets.visible(id, trigger: .contextualItems, selected: [folder]))
+        }
+        for id in RCAction.archiveIDs {
+            #expect(!FinderActionTargets.visible(id, trigger: .contextualContainer, selected: [archive]))
+            #expect(!FinderActionTargets.visible(id, trigger: .contextualItems, selected: []))
+        }
+        #expect(FinderActionTargets.visible("compress", trigger: .contextualItems, selected: [folder]))
+        #expect(!FinderActionTargets.visible("move-to", trigger: .toolbar, selected: [file]))
+    }
+
     @Test func menuItemIdentitySurvivesEditing() {
         func checkIdentity<Item: Hashable>(_ original: Item, _ edited: Item) {
             #expect(original == edited)

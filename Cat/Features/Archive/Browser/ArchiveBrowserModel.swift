@@ -57,6 +57,20 @@ final class ArchiveBrowserModel: ObservableObject {
         self.extractArchive = extractArchive
     }
 
+    private var previewEntryID: String?
+    var hasCurrentPreview: Bool {
+        previewURL != nil && previewEntryID == selection && !previewing && !loading && error == nil
+    }
+
+    var isFiltering: Bool {
+        filter != .all || !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func resetFilters() {
+        search = ""
+        filter = .all
+    }
+
     var selectedEntry: ArchiveEntry? { selection.flatMap { index.byID[$0] } }
 
     func changeEncoding(_ value: ArchiveNameEncoding) {
@@ -183,6 +197,7 @@ final class ArchiveBrowserModel: ObservableObject {
                 }
                 let previous = previewDirectory
                 previewDirectory = prepared.directory
+                previewEntryID = entry.id
                 previewURL = prepared.file
                 previewName = entry.name
                 previewText = prepared.text
@@ -201,6 +216,7 @@ final class ArchiveBrowserModel: ObservableObject {
     }
 
     private func clearPreview() {
+        previewEntryID = nil
         previewURL = nil; previewName = nil; previewText = nil; previewImage = nil
         if let directory = previewDirectory {
             previewDirectory = nil
@@ -216,7 +232,9 @@ final class ArchiveBrowserModel: ObservableObject {
         extract(selection: selected, destination: folder, closeWindow: {})
     }
 
-    func extract(selection: [ArchiveEntry]? = nil, destination: URL? = nil, closeWindow: @escaping () -> Void) {
+    func extract(selection: [ArchiveEntry]? = nil, destination: URL? = nil,
+                 reveal: @escaping ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) },
+                 closeWindow: @escaping () -> Void) {
         guard !closed, !loading, !extracting, !verifying, !dragExtracting else { return }
         extracting = true
         extractionError = nil
@@ -228,16 +246,18 @@ final class ArchiveBrowserModel: ObservableObject {
                     let outputs = try await ArchiveDragExtraction.extract(url, selection: selection, into: destination,
                                                                           password: password, encoding: encoding)
                     try Task.checkCancellation()
-                    NSWorkspace.shared.activateFileViewerSelecting(outputs)
+                    reveal(outputs)
                     return
                 }
+                let outputs: [URL]
                 if encoding == .automatic {
-                    _ = try await extractArchive(url, password)
+                    outputs = [try await extractArchive(url, password)]
                 } else {
-                    _ = try await ArchiveDragExtraction.extract(url, selection: nil, into: url.deletingLastPathComponent(),
+                    outputs = try await ArchiveDragExtraction.extract(url, selection: nil, into: url.deletingLastPathComponent(),
                                                                  password: password, encoding: encoding)
                 }
                 try Task.checkCancellation()
+                reveal(outputs)
                 close()
                 closeWindow()
             } catch is CancellationError {

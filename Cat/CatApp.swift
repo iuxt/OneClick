@@ -41,7 +41,7 @@ struct CatApp: App {
             CatMenuBarLabel()
         }
         .defaultAppStorage(.group)
-        .menuBarExtraStyle(.window)
+        .menuBarExtraStyle(.menu)
     }
 }
 

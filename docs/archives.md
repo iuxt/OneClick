@@ -10,6 +10,11 @@ Choose **Compress to Separate ZIPs** or **Compress to Separate 7Zs** to create o
 archive per selected file or folder beside its source, using the source's full name
 (for example, `notes.txt.zip`). Existing names gain a numbered suffix. Each item
 has its own progress result, so a failed item does not stop the rest of the batch.
+The five shortcuts that delete originals are off by default. After you enable
+one, Cat asks for confirmation before starting. The same confirmation applies
+when you select **Delete Source Files After Compression** in the custom window.
+Deletion bypasses the Trash and includes all verified parts of split archives.
+
 The matching **and Delete Originals** shortcuts test the finished archive before
 publishing it, then remove the selected sources only after verification succeeds.
 These shortcuts use the same compression exclusions and CPU thread setting.
@@ -39,12 +44,13 @@ the last volume, or the set cannot be verified, Cat keeps all the originals
 and reports the problem. Files beyond a gap in the numbering are left alone.
 In Settings → Archive Tools → Archive Menu, choose which actions appear, reorder
 them, or collapse them into a submenu. Restore Defaults resets these choices
-and expands the menu. The separate Compression page resets only compression
+and collapses the menu. It also turns off deletion shortcuts. The separate Compression page resets only compression
 options and exclusion rules. Both resets preserve file associations.
 The direct ZIP/7Z/TAR.GZ compression shortcuts remain available there. Password
 protection is configured through **Compress…**. Existing enabled/disabled choices
 are preserved when the new Compress… action is added.
-They require selected items; Finder's empty-space and toolbar menus disable them.
+Archive actions appear only when you select items in Finder. Extraction commands
+appear only when all selected items are supported archives.
 
 The operation window shows current activity, errors, and a
 **Show in Finder** button for each completed result. **Cancel** closes the window.
@@ -120,7 +126,9 @@ their existing behavior.
 
 ## Archive browser and file associations
 
-**Toolbox → Compression & Extraction → Open Archive…** opens a dedicated browser.
+Choose **Open Archive…** in the menu bar to open a dedicated browser.
+When a search or filter yields no results, choose **Show All** to reset both.
+If opening an archive fails, you can retry, inspect details or open another archive.
 Navigate folders, search paths across the archive, and select a file to preview.
 The file table shows name, uncompressed size, modification time and creation time.
 Click a column heading to sort ascending or descending; the same order applies
@@ -131,8 +139,8 @@ unavailable. Hover over a size or time to see the exact byte count or full date.
 Text up to 2 MiB is shown in a selectable text pane, images display inline, and
 **Quick Look** opens the system preview for PDF and other supported formats.
 Preview content is limited to 64 MiB, including incorrectly declared sizes.
-**Extract All…** uses the same collision protection as **Extract Here** and
-keeps existing destination files.
+**Extract All Here** creates a folder next to the archive and preserves existing
+files. Finder selects the result after either full or selected extraction.
 Use Command-click or Shift-click to select multiple files and folders. Choose
 **Extract Selected…** to pick a destination, or drag the selection into Finder
 or onto the desktop. Each selected item appears directly in the destination.
@@ -155,7 +163,7 @@ at the top of the browser. Try GBK or GB18030 for Simplified Chinese, BIG5
 for Traditional Chinese, CP932 for Japanese, or CP949 for Korean. CP1252,
 CP437 and UTF-8 are also available. The picker remains available if the first
 listing fails. The choice applies to that window’s listing, preview, drag,
-selected extraction and **Extract All…**. It does not modify the archive or
+selected extraction and **Extract All Here**. It does not modify the archive or
 change Finder’s direct extraction actions. Manual encoding uses libarchive.
 Links, duplicate paths and unsafe paths
 prevent extraction of the affected selection. Split ZIPs use automatic decoding.

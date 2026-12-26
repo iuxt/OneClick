@@ -219,7 +219,7 @@ private struct AddInputMethodRuleSheet: View {
                 if let serviceError = service.error { error = serviceError }
                 else { dismiss() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
             .keyboardShortcut(.defaultAction)
             .disabled(!canAdd)
         }

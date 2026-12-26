@@ -182,19 +182,26 @@ final class ActionService {
             if !(await authorize(target.directory, decisions: &decisions)) { denied.insert(target.directory) }
         }
         let accessError = AppLocalization.localized("File access was not granted.")
+        let requests: [ArchiveRequest]
         if operation.isExtraction || separately {
-            archives.show(requests: targets.map { target in
+            requests = targets.map { target in
                 ArchiveRequest(operation: operation, urls: [target.url],
                                error: denied.contains(target.directory) ? accessError : nil,
                                deletesSourcesAfterSuccess: deletesSourcesAfterSuccess)
-            })
+            }
         } else {
-            // A compression request is all-or-nothing: never silently omit a
-            // selected item when authorization for one of its folders is denied.
-            archives.show(requests: [ArchiveRequest(operation: operation, urls: urls,
-                                                     error: denied.isEmpty ? nil : accessError,
-                                                     deletesSourcesAfterSuccess: deletesSourcesAfterSuccess)])
+            // Combined compression must never silently omit a denied item.
+            requests = [ArchiveRequest(operation: operation, urls: urls,
+                                       error: denied.isEmpty ? nil : accessError,
+                                       deletesSourcesAfterSuccess: deletesSourcesAfterSuccess)]
         }
+        if operation == .extractAndDelete || deletesSourcesAfterSuccess {
+            let candidates = requests.filter { $0.error == nil }.flatMap(\.urls)
+            if !candidates.isEmpty {
+                guard confirmation.confirmArchiveDeletion(urls: candidates, extracting: operation.isExtraction) else { return }
+            }
+        }
+        archives.show(requests: requests)
     }
 
     /// The browser owns progress and errors; only folder authorization uses a panel.

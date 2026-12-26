@@ -297,7 +297,9 @@ struct ArchiveBrowserTests {
         try await waitUntil { model.outline.roots.map(\.name) == ["file10.txt", "file2.txt"] }
         model.filter = .folders
         try await waitUntil { model.outline.roots.isEmpty }
-        model.filter = .all
+        #expect(model.isFiltering)
+        model.resetFilters()
+        #expect(!model.isFiltering && model.filter == .all && model.search.isEmpty)
         model.navigate(to: "")
         try await waitUntil { model.outline.roots.map(\.name) == ["source"] }
         model.navigate(to: "source")
@@ -448,12 +450,14 @@ struct ArchiveBrowserTests {
         model.selection = "second.json"
         model.showPreview()
         #expect(model.previewing)
+        #expect(!model.hasCurrentPreview)
         #expect(model.previewURL == firstURL)
         #expect(model.previewName == "first.txt")
         #expect(model.previewText == "first preview")
         #expect(FileManager.default.fileExists(atPath: firstURL.path))
         try await waitUntil { !model.previewing }
         #expect(model.previewError == nil)
+        #expect(model.hasCurrentPreview)
         #expect(model.previewName == "second.json")
         #expect(model.previewText == "{\"second\":true}")
         let secondURL = try #require(model.previewURL)
@@ -508,7 +512,8 @@ struct ArchiveBrowserTests {
         model.load(password: password)
         try await waitUntil { !model.loading }
         #expect(model.error == nil)
-        model.extract { closed = true }
+        var revealed: [URL] = []
+        model.extract(reveal: { revealed = $0 }) { closed = true }
         #expect(!closed)
         #expect(model.extracting)
         model.extract { Issue.record("An active extraction must not run twice") }
@@ -518,6 +523,7 @@ struct ArchiveBrowserTests {
         model.extract { Issue.record("A closed browser must not extract twice") }
         #expect(extractionCount == 1)
         let extracted = try #require(output)
+        #expect(revealed == [extracted])
         #expect(try Data(contentsOf: extracted.appendingPathComponent(file.lastPathComponent)) == contents)
     }
 
@@ -533,14 +539,14 @@ struct ArchiveBrowserTests {
         }
         defer { model.close() }
 
-        model.extract { closed = true }
+        model.extract(reveal: { _ in Issue.record("No result to reveal on failure") }) { closed = true }
         try await waitUntil { !model.extracting }
         #expect(!closed)
         #expect(model.extractionError == permissionError.localizedDescription)
 
         model.clearExtractionError()
         #expect(model.extractionError == nil)
-        model.extract { closed = true }
+        model.extract(reveal: { #expect($0.first == archive.deletingPathExtension()) }) { closed = true }
         try await waitUntil { !model.extracting }
         #expect(closed)
         #expect(attempts == 2)

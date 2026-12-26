@@ -49,7 +49,7 @@ struct ActionRegistry {
     private static func archive(_ operation: ArchiveOperation, separately: Bool = false,
                                 deleteSources: Bool = false) -> Command {
         { service, context in
-            guard context.trigger == .contextualItems else { return }
+            guard context.action.enabled, context.trigger == .contextualItems else { return }
             await service.showArchives(context.target, operation: operation, separately: separately,
                                        deletesSourcesAfterSuccess: deleteSources)
         }

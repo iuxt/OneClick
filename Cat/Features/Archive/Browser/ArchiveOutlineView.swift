@@ -18,7 +18,10 @@ struct ArchiveOutlineView: NSViewRepresentable {
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
-        let outline = NSOutlineView()
+        let outline = ArchiveOutlineTable()
+        outline.quickLook = { [weak coordinator = context.coordinator] in
+            coordinator?.parent.quickLook()
+        }
         outline.style = .plain
         outline.backgroundColor = .clear
         outline.usesAlternatingRowBackgroundColors = false
@@ -70,10 +73,15 @@ struct ArchiveOutlineView: NSViewRepresentable {
             coordinator.suppressSelection = true
             let origin = scroll.contentView.bounds.origin
             coordinator.snapshot = model.outline
+            // A flat search result temporarily hides all ancestors. Preserve their
+            // original archive IDs (including trailing slashes) across reloads.
+            let expandedIDs = coordinator.expandedIDs
             outline.reloadData()
-            // Restore parent folders before descendants after a sort or query change.
-            for path in coordinator.expandedPaths.sorted(by: { $0.count < $1.count }) {
-                if let node = coordinator.nodes[path] { outline.expandItem(node) }
+            coordinator.expandedIDs = expandedIDs
+            if !model.outline.children.isEmpty {
+                for id in expandedIDs.sorted(by: { $0.count < $1.count }) {
+                    if let node = coordinator.nodes[id] { outline.expandItem(node) }
+                }
             }
             if !coordinator.hasLoaded && !model.outline.roots.isEmpty {
                 coordinator.hasLoaded = true
@@ -121,7 +129,7 @@ struct ArchiveOutlineView: NSViewRepresentable {
         weak var outline: NSOutlineView?
         var snapshot = ArchiveBrowserOutline()
         var nodes: [String: Node] = [:]
-        var expandedPaths: Set<String> = []
+        var expandedIDs: Set<String> = []
         var expansionRequest = 0
         var suppressSelection = false
         var hasLoaded = false
@@ -192,7 +200,7 @@ struct ArchiveOutlineView: NSViewRepresentable {
             cell.identifier = identifier
             let label = NSTextField(labelWithString: "")
             label.font = .systemFont(ofSize: 13)
-            label.lineBreakMode = .byTruncatingTail
+            label.lineBreakMode = name ? .byTruncatingMiddle : .byTruncatingTail
             label.translatesAutoresizingMaskIntoConstraints = false
             cell.addSubview(label)
             cell.textField = label
@@ -244,11 +252,11 @@ struct ArchiveOutlineView: NSViewRepresentable {
         }
 
         func outlineViewItemDidExpand(_ notification: Notification) {
-            if let node = notification.userInfo?["NSObject"] as? Node { expandedPaths.insert(node.entry.normalizedPath) }
+            if let node = notification.userInfo?["NSObject"] as? Node { expandedIDs.insert(node.entry.id) }
         }
 
         func outlineViewItemDidCollapse(_ notification: Notification) {
-            if let node = notification.userInfo?["NSObject"] as? Node { expandedPaths.remove(node.entry.normalizedPath) }
+            if let node = notification.userInfo?["NSObject"] as? Node { expandedIDs.remove(node.entry.id) }
         }
 
         func outlineView(_ outlineView: NSOutlineView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
@@ -268,7 +276,21 @@ struct ArchiveOutlineView: NSViewRepresentable {
             if node.entry.isDirectory {
                 if sender.isItemExpanded(node) { sender.collapseItem(node) }
                 else { sender.expandItem(node) }
-            } else if parent.model.previewURL != nil && !parent.model.previewing { parent.quickLook() }
+            } else if parent.model.hasCurrentPreview { parent.quickLook() }
+        }
+    }
+}
+
+/// Only intercept Space in the table, never in the search or password fields.
+private final class ArchiveOutlineTable: NSOutlineView {
+    var quickLook: (() -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == " ", event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+           numberOfSelectedRows == 1 {
+            quickLook?()
+        } else {
+            super.keyDown(with: event)
         }
     }
 }

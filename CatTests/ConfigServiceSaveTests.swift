@@ -257,7 +257,7 @@ struct ConfigServiceSaveTests {
             "compress-zip-separately-and-delete", "compress-7z-separately-and-delete",
             "extract-and-delete", "auto-extract", RCAction.pgpEncryptID, "copy-to", "move-to",
         ])
-        #expect(first.actions.dropFirst().allSatisfy { $0.enabled })
+        #expect(first.actions.dropFirst().allSatisfy { $0.enabled == !RCAction.destructiveArchiveIDs.contains($0.id) })
         #expect(first.actions.map(\.idx) == Array(first.actions.indices))
         _ = try service.load()
         #expect(try context.fetch(FetchDescriptor<ActionEntity>()).count == first.actions.count)

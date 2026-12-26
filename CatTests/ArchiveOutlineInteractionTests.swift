@@ -15,15 +15,22 @@ struct ArchiveOutlineInteractionTests {
         let archive = try await ArchiveService.perform(ArchiveRequest(operation: .zip, urls: [root.appendingPathComponent("temp")]))
         let model = ArchiveBrowserModel(url: archive)
         defer { model.close() }
-        let host = NSHostingView(rootView: ArchiveBrowserView(model: model, close: {}))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 780),
+        let controller = NSHostingController(rootView: ArchiveBrowserView(model: model, close: {}))
+        let host = controller.view
+        let window = NSWindow(contentRect: NSRect(x: -8000, y: -5000, width: 1280, height: 780),
                               styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.contentView = host
-        defer { window.orderOut(nil); window.contentView = nil }
-        model.load()
+        window.toolbarStyle = .unified
+        window.contentViewController = controller
+        window.setContentSize(NSSize(width: 1280, height: 780))
+        window.orderBack(nil)
+        defer { window.orderOut(nil); window.contentViewController = nil }
         try await waitUntil(host) { !model.loading && !model.entries.isEmpty && Self.outline(in: host) != nil }
+        let toolbar = try #require(window.toolbar)
+        let labels = toolbar.items.map(\.label)
+        #expect(labels.contains(AppLocalization.localized("Refresh")))
+        #expect(labels.contains(AppLocalization.localized("Verify Archive")))
+        #expect(labels.contains(AppLocalization.localized("Extract Selected…")))
+        #expect(window.title == archive.lastPathComponent)
         let outline = try #require(Self.outline(in: host))
         let rootItem = try #require(outline.item(atRow: 0))
         #expect(outline.isItemExpanded(rootItem))
@@ -60,7 +67,19 @@ struct ArchiveOutlineInteractionTests {
         try await waitUntil(host) { model.outline.children.isEmpty && model.outline.roots.count == 2 && model.previewText == contents }
         #expect(model.outline.roots.allSatisfy { !$0.isDirectory })
         model.filter = .all
-        model.search = "config"
+        try await waitUntil(host) { !model.outline.children.isEmpty && outline.row(forItem: config) >= 0 }
+        #expect(model.selection == config.entry.id)
+        window.makeFirstResponder(outline)
+        let find = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: "f", charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3
+        ))
+        window.sendEvent(find)
+        try await waitUntil(host) { window.firstResponder is NSTextView }
+        let editor = try #require(window.firstResponder as? NSTextView)
+        editor.insertText("config", replacementRange: editor.selectedRange())
+        try await waitUntil(host) { model.search == "config" }
         try await waitUntil(host) { model.outline.roots.map(\.name) == ["config.json"] }
         #expect(model.previewText == contents)
     }

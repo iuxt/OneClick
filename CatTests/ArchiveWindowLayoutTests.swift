@@ -67,7 +67,6 @@ struct ArchiveWindowLayoutTests {
         var expanded = ArchiveFormState()
         expanded.format = .sevenZip
         expanded.volumeSizeText = "invalid volume"
-        expanded.encrypted = true
         expanded.password = "password"
         expanded.confirmation = "different"
         host.rootView = AnyView(ArchiveView(model: model, maximumContentHeight: 450, contentHeightChanged: { height in

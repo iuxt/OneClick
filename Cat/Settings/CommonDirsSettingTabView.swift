@@ -18,6 +18,15 @@ struct CommonDirsSettingTabView: View {
             }
         }
 
+        if !appState.showCommonDirs && !appState.cdirs.isEmpty {
+            HStack {
+                Label(AppLocalization.localized("Saved folders are hidden from menus."), systemImage: "eye.slash")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(AppLocalization.localized("Enable Now")) { appState.showCommonDirs = true }
+            }
+        }
+
         SettingsCollection(
             title: "Added Folders",
             items: appState.cdirs,

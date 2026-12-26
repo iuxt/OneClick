@@ -17,7 +17,6 @@ final class PGPEncryptionWindowPresenter: NSObject, PGPEncryptionPresenting, NSW
         window.isReleasedWhenClosed = false
         window.title = AppLocalization.localized("Sign/Encrypt with PGP…")
         window.styleMask = [.titled, .closable]
-        window.applyCatChrome()
 
         let view = PGPEncryptionView(files: files, contentHeightChanged: { [weak self, weak window] height in
             guard let self, let window, self.contentHeights[window] != nil else { return }
@@ -340,23 +339,7 @@ private struct PGPEncryptionView: View {
     }
 
     private var recipientSearchBar: some View {
-        let title = AppLocalization.localized("Search by name, email, or fingerprint")
-        return HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(title, text: $search)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel(title)
-            if !search.isEmpty {
-                let clearTitle = AppLocalization.localized("Clear Search")
-                Button(clearTitle, systemImage: "xmark.circle.fill") { search = "" }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .help(clearTitle)
-            }
-        }
+        CatSearchField(title: AppLocalization.localized("Search by name, email, or fingerprint"), text: $search)
     }
 
     private func recipientSelectionActions(matchingIDs: Set<String>, searching: Bool) -> some View {
@@ -556,11 +539,12 @@ private struct PGPEncryptionView: View {
                 if task == nil {
                     Button(AppLocalization.localized(actionKey), action: start)
                         .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .disabled(!canStart)
                 }
             }
         }
+        .buttonStyle(.glass)
     }
 
     private func loadKeys() async {

@@ -6,6 +6,15 @@ import Testing
 
 @MainActor
 struct SettingsNavigationTests {
+    @Test func searchFindsTitlesCommandsAndFileFormats() {
+        #expect(Tabs.allCases.allSatisfy { $0.matches("  ") })
+        #expect(Tabs.general.matches("finder"))
+        #expect(Tabs.actions.matches(AppLocalization.localized("Move To")))
+        #expect(Tabs.archiveAssociations.matches("zip"))
+        #expect(Tabs.management.matches("  Export Settings "))
+        #expect(!Tabs.about.matches("copy path"))
+    }
+
     @Test func settingsPagesHaveDistinctLocalizedTitlesAndScopedFinderNotices() {
         let titles = Tabs.allCases.map { AppLocalization.localized($0.titleKey) }
         #expect(Set(titles).count == Tabs.allCases.count)
@@ -19,7 +28,7 @@ struct SettingsNavigationTests {
         #expect(groupedTabs.count == Tabs.allCases.count)
         #expect(Set(groupedTabs) == Set(Tabs.allCases))
         #expect(SettingsModule.rightClickTools.tabs == [.actions, .apps, .newFile, .cdirs])
-        #expect(SettingsModule.general.tabs == [.general, .permissions, .management, .about])
+        #expect(SettingsModule.general.tabs == [.general, .management, .about])
         #expect(SettingsModule.archives.tabs == [.archives, .archiveMenu, .archiveAssociations])
         #expect(SettingsModule.openPGP.tabs == [.pgpPreferences, .pgpKeys, .pgpAssociations])
         #expect(SettingsModule.inputMethods.tabs == [.inputMethods, .inputRules])
