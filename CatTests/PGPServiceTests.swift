@@ -191,6 +191,17 @@ struct PGPServiceTests {
         #expect(try String(contentsOf: signature, encoding: .utf8).hasPrefix("-----BEGIN PGP SIGNATURE-----"))
 
         #expect(!PGPEncryptedFile.matches(signature))
+        let verified = try await PGPService.verify(signature: signature, original: source, home: recipientHome)
+        #expect(verified.first?.status == "valid")
+        #expect(verified.first?.fingerprint == signer)
+        #expect(try await PGPService.verify(signature: signature, original: source, home: personalHome).first?.status == "unknownSigner")
+        #expect(try await PGPService.verify(signature: signature, original: exported, home: recipientHome).first?.status == "invalid")
+        let detached = try #require(PGPEncryptionJob.make(files: [source], separately: false, detachedSignature: true).first)
+        let binarySignature = try await PGPService.protect(detached, options: PGPProtectionOptions(
+            signingKey: signer, signingPassphrase: password
+        ), home: recipientHome)
+        #expect(try await PGPService.verify(signature: binarySignature, original: source, home: recipientHome).first?.status == "valid")
+        await #expect(throws: PGPError.self) { try await PGPService.verify(signature: exported, original: source, home: recipientHome) }
 
         let filePassword = "文件 password " + String(repeating: "x", count: 120)
         let symmetricFile = try await PGPService.protect(binaryJob, options: PGPProtectionOptions(password: filePassword), home: passwordHome)

@@ -113,7 +113,7 @@ struct ConfigServiceSaveTests {
         let state = AppState(configService: service)
         let pgpID = RCAction.pgpEncryptID
 
-        #expect(state.actionItems(archives: false).map(\.id) == ["copy-path", "delete-direct", "checksum"])
+        #expect(state.actionItems(archives: false).map(\.id) == ["copy-path", "delete-direct", "checksum", "copy-to", "move-to"])
         state.setActionItemEnabled(rid: pgpID, enabled: false)
         state.moveActions(from: IndexSet(integer: 2), to: 0, archives: false)
         #expect(Array(state.actions.prefix(4)).map(\.id) == ["checksum", pgpID, "copy-path", "delete-direct"])
@@ -255,7 +255,7 @@ struct ConfigServiceSaveTests {
             "compress-zip-separately", "compress-7z-separately",
             "compress-zip-and-delete", "compress-7z-and-delete",
             "compress-zip-separately-and-delete", "compress-7z-separately-and-delete",
-            "extract-and-delete", "auto-extract", RCAction.pgpEncryptID,
+            "extract-and-delete", "auto-extract", RCAction.pgpEncryptID, "copy-to", "move-to",
         ])
         #expect(first.actions.dropFirst().allSatisfy { $0.enabled })
         #expect(first.actions.map(\.idx) == Array(first.actions.indices))

@@ -52,8 +52,12 @@ struct ArchiveOutlineInteractionTests {
                 && outline.rect(ofColumn: 3).maxX <= scroll.contentSize.width + 1
         }
 
+        let indices = IndexSet([outline.row(forItem: config), outline.row(forItem: folder)])
+        outline.selectRowIndexes(indices, byExtendingSelection: false)
+        try await waitUntil(host) { model.selectedIDs.count == 2 && model.previewURL == nil }
+        #expect(outline.selectedRowIndexes == indices)
         model.filter = .files
-        try await waitUntil(host) { model.outline.children.isEmpty && model.outline.roots.count == 2 }
+        try await waitUntil(host) { model.outline.children.isEmpty && model.outline.roots.count == 2 && model.previewText == contents }
         #expect(model.outline.roots.allSatisfy { !$0.isDirectory })
         model.filter = .all
         model.search = "config"

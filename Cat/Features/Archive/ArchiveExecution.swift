@@ -78,10 +78,26 @@ nonisolated extension ArchiveService {
     }
 
     /// The caller validates the selected subtree and supplies a private directory.
-    static func extractEntry(at archive: URL, path: String, to directory: URL, password: String?, progress: ArchiveProgress) throws {
-        try run(executable: sevenZipURL(),
-                arguments: ["x", "-y", "-spd", "-ssc", "-bsp1", "-bb0", "-sccUTF-8", "-snld0", "-o" + directory.path, "--", archive.path, path],
+    static func extractEntries(at archive: URL, paths: [String], to directory: URL, password: String?, progress: ArchiveProgress) throws {
+        // Bound each argument vector even when the entire outline is selected.
+        var batch: [String] = []
+        var bytes = 0
+        func runBatch() throws {
+            try Task.checkCancellation()
+            try run(executable: sevenZipURL(),
+                arguments: ["x", "-y", "-spd", "-ssc", "-bsp1", "-bb0", "-sccUTF-8", "-snld0", "-o" + directory.path, "--", archive.path] + batch,
                 directory: archive.deletingLastPathComponent(), password: password, progress: progress)
+        }
+        for path in paths {
+            if bytes >= 64 * 1024 {
+                try runBatch()
+                batch.removeAll(keepingCapacity: true)
+                bytes = 0
+            }
+            batch.append(path)
+            bytes += path.utf8.count + 16
+        }
+        if !batch.isEmpty { try runBatch() }
     }
 
     /// pigz 2.8 writes a standard single-entry DEFLATE ZIP, but not ZIP64 or

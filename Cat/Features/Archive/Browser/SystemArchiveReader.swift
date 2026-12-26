@@ -8,6 +8,8 @@ nonisolated private struct SystemArchiveAPI: @unchecked Sendable {
     let create: @convention(c) () -> OpaquePointer?
     let filters: @convention(c) (OpaquePointer) -> Int32
     let formats: @convention(c) (OpaquePointer) -> Int32
+    let setFormatOption: @convention(c) (OpaquePointer, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Int32
+    let addPassphrase: @convention(c) (OpaquePointer, UnsafePointer<CChar>) -> Int32
     let open: @convention(c) (OpaquePointer, UnsafePointer<CChar>, Int) -> Int32
     let next: @convention(c) (OpaquePointer, UnsafeMutablePointer<OpaquePointer?>) -> Int32
     let pathname: @convention(c) (OpaquePointer) -> UnsafePointer<CChar>?
@@ -36,6 +38,8 @@ nonisolated private struct SystemArchiveAPI: @unchecked Sendable {
         create = try symbol("archive_read_new", as: type(of: create))
         filters = try symbol("archive_read_support_filter_all", as: type(of: filters))
         formats = try symbol("archive_read_support_format_all", as: type(of: formats))
+        setFormatOption = try symbol("archive_read_set_format_option", as: type(of: setFormatOption))
+        addPassphrase = try symbol("archive_read_add_passphrase", as: type(of: addPassphrase))
         open = try symbol("archive_read_open_filename", as: type(of: open))
         next = try symbol("archive_read_next_header", as: type(of: next))
         pathname = try symbol("archive_entry_pathname_utf8", as: type(of: pathname))
@@ -56,22 +60,56 @@ nonisolated private struct SystemArchiveAPI: @unchecked Sendable {
     }
 }
 
+nonisolated enum ArchiveNameEncoding: String, CaseIterable, Sendable {
+    case automatic = "Automatic"
+    case gbk = "GBK"
+    case gb18030 = "GB18030"
+    case big5 = "BIG5"
+    case shiftJIS = "CP932"
+    case korean = "CP949"
+    case western = "CP1252"
+    case dos = "CP437"
+    case utf8 = "UTF-8"
+
+    var title: String {
+        switch self {
+        case .automatic: AppLocalization.localized("Automatic")
+        case .gbk: "GBK (CP936)"
+        case .big5: "Big5 (CP950)"
+        case .shiftJIS: "Shift JIS (CP932)"
+        case .korean: "UHC (CP949)"
+        case .western: "Windows-1252"
+        case .dos: "DOS (CP437)"
+        default: rawValue
+        }
+    }
+}
+
 nonisolated enum SystemArchiveReader {
-    private static func withReader<T>(url: URL, work: (SystemArchiveAPI, OpaquePointer) throws -> T) throws -> T {
+    private static func withReader<T>(url: URL, encoding: ArchiveNameEncoding, password: String? = nil,
+                                      work: (SystemArchiveAPI, OpaquePointer) throws -> T) throws -> T {
         guard let api = SystemArchiveAPI.shared, let reader = api.create() else { throw ArchiveError.toolUnavailable }
         defer { _ = api.free(reader) }
         _ = api.filters(reader)
         _ = api.formats(reader)
+        if encoding != .automatic, api.setFormatOption(reader, "zip", "hdrcharset", encoding.rawValue) != 0 {
+            throw failure(api, reader)
+        }
+        if let password, api.addPassphrase(reader, password) != 0 { throw failure(api, reader) }
         guard api.open(reader, url.path, 32_768) == 0 else { throw failure(api, reader) }
         return try work(api, reader)
     }
 
     private static func failure(_ api: SystemArchiveAPI, _ reader: OpaquePointer) -> ArchiveError {
-        .failed(api.error(reader).map { String(cString: $0) } ?? "libarchive")
+        let message = api.error(reader).map { String(cString: $0) } ?? "libarchive"
+        if message.localizedCaseInsensitiveContains("passphrase") {
+            return message.localizedCaseInsensitiveContains("incorrect") ? .incorrectPassword : .passwordRequired
+        }
+        return .failed(message)
     }
 
-    static func list(_ url: URL) throws -> [ArchiveEntry] {
-        try withReader(url: url) { api, reader in
+    static func list(_ url: URL, encoding: ArchiveNameEncoding = .automatic) throws -> [ArchiveEntry] {
+        try withReader(url: url, encoding: encoding) { api, reader in
             var entries: [ArchiveEntry] = []
             var pathBytes = 0
             var entry: OpaquePointer?
@@ -98,8 +136,9 @@ nonisolated enum SystemArchiveReader {
         }
     }
 
-    static func read(_ url: URL, entry selected: ArchiveEntry, limit: Int) throws -> Data {
-        try withReader(url: url) { api, reader in
+    static func read(_ url: URL, entry selected: ArchiveEntry, limit: Int,
+                     encoding: ArchiveNameEncoding = .automatic, password: String? = nil) throws -> Data {
+        try withReader(url: url, encoding: encoding, password: password) { api, reader in
             var entry: OpaquePointer?
             while true {
                 try Task.checkCancellation()
@@ -128,14 +167,15 @@ nonisolated enum SystemArchiveReader {
 
     /// Read selected regular files in one pass, without buffering them in memory.
     /// Only validated application-created paths become filesystem destinations.
-    static func extract(_ url: URL, entries: [ArchiveEntry], to directory: URL) throws {
+    static func extract(_ url: URL, entries: [ArchiveEntry], to directory: URL,
+                        encoding: ArchiveNameEncoding = .automatic, password: String? = nil) throws {
         let fm = FileManager.default
         for entry in entries where entry.isDirectory {
             try Task.checkCancellation()
             try fm.createDirectory(at: directory.appendingPathComponent(entry.normalizedPath), withIntermediateDirectories: true)
         }
         var remaining = Dictionary(uniqueKeysWithValues: entries.filter { !$0.isDirectory }.map { ($0.path, $0) })
-        try withReader(url: url) { api, reader in
+        try withReader(url: url, encoding: encoding, password: password) { api, reader in
             var entry: OpaquePointer?
             var buffer = [UInt8](repeating: 0, count: 65_536)
             while true {

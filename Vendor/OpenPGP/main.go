@@ -13,6 +13,7 @@ type request struct {
 	Operation         string
 	Home              string
 	Input             string
+	Signature         string
 	Output            string
 	Files             []string
 	FileName          string
@@ -83,7 +84,7 @@ func perform(req request, out *response) error {
 		return updateKeys(req.Home, keys...)
 	case "delete":
 		return deleteKey(req.Home, req.Fingerprint)
-	case "list", "export", "protect", "inspect", "decrypt":
+	case "list", "export", "protect", "inspect", "decrypt", "verify":
 		keys, err := loadKeys(req.Home)
 		if err != nil {
 			return err
@@ -97,6 +98,9 @@ func perform(req request, out *response) error {
 			return protect(req, keys)
 		case "inspect":
 			out.Report, err = inspectFile(req, keys)
+			return err
+		case "verify":
+			out.Report, err = verifyDetached(req, keys)
 			return err
 		case "decrypt":
 			out.Report, err = decrypt(req, keys)

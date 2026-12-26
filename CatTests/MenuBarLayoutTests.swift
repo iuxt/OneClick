@@ -45,7 +45,7 @@ struct MenuBarLayoutTests {
             let panel = tool.makePanel()
             #expect(panel.canChooseFiles)
             #expect(panel.canChooseDirectories == (tool == .compress))
-            #expect(panel.allowsMultipleSelection == (tool != .openArchive))
+            #expect(panel.allowsMultipleSelection == (tool != .openArchive && tool != .verify))
             if tool == .decrypt {
                 for ext in ["pgp", "gpg", "asc"] {
                     let type = try #require(UTType(filenameExtension: ext))

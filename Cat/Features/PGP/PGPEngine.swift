@@ -6,6 +6,7 @@ nonisolated enum PGPEngine {
         let operation: String
         let home: String
         var input: String?
+        var signature: String?
         var output: String?
         var files: [String]?
         var fileName: String?

@@ -37,9 +37,12 @@ struct ActionSettingsList<Actions: View>: View {
             move: { appState.moveActions(from: $0, to: $1, archives: archives) },
             actions: actions
         ) { item, reordering in
-            let warning = item.id == RCAction.deleteDirect.id
-                ? AppLocalization.localized("Permanently deletes items without moving them to Trash.") : nil
-            SettingsItemLabel(title: item.displayName, detail: warning) {
+            let detail: String? = switch item.id {
+            case RCAction.deleteDirect.id: AppLocalization.localized("Permanently deletes items without moving them to Trash.")
+            case RCAction.copyPath.id: AppLocalization.localized("Shift for names only, Option for shell quoting.")
+            default: nil
+            }
+            SettingsItemLabel(title: item.displayName, detail: detail) {
                 Image(systemName: item.icon).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)

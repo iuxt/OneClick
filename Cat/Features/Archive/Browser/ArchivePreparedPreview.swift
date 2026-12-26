@@ -9,8 +9,9 @@ nonisolated struct ArchivePreparedPreview: Sendable {
     let image: CGImage?
 
     @concurrent
-    static func prepare(_ url: URL, entry: ArchiveEntry, password: String?) async throws -> Self {
-        let data = try await ArchiveBrowserService.preview(url, entry: entry, password: password)
+    static func prepare(_ url: URL, entry: ArchiveEntry, password: String?,
+                        encoding: ArchiveNameEncoding = .automatic) async throws -> Self {
+        let data = try await ArchiveBrowserService.preview(url, entry: entry, password: password, encoding: encoding)
         try Task.checkCancellation()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("cat-preview-\(UUID())", isDirectory: true)

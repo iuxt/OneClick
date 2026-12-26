@@ -29,6 +29,18 @@ struct PGPSettingsView: View {
             }
         }
 
+        SettingsSection("Signature Verification") {
+            SettingsRow {
+                Button(FileTool.verify.title) {
+                    Task {
+                        if let signature = await FileTool.verify.chooseFiles().first {
+                            decryption.openVerification(signature)
+                        }
+                    }
+                }
+            }
+        }
+
         SettingsSection("PGP Decryption") {
             SettingsRow {
                 Button(FileTool.decrypt.title) {

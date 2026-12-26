@@ -88,6 +88,31 @@ final class ActionServiceTests {
         func show(files: [URL]) { selections.append(files) }
     }
 
+    @Test func favoriteTransfersResolveOnlyEnabledDestinationsFromClickEvents() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let target = root.appendingPathComponent("favorite")
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let file = root.appendingPathComponent("notes.txt")
+        try Data([3]).write(to: file)
+        let state = MockState()
+        state.actions = [.copyTo, .moveTo]
+        state.cdirs = [CommonDir(id: "target", name: "Favorite", url: target, icon: "folder")]
+        let permission = MockPermission()
+        permission.hasAccessResult = true
+        let service = ActionService(state: state, permission: permission, confirmation: MockConfirmation())
+        let event = ClickEventPayload(itemId: RCAction.moveToID, itemType: .action,
+                                      target: [file.path], trigger: .contextualItems, destinationID: "target")
+        let decoded = try JSONDecoder().decode(ClickEventPayload.self, from: JSONEncoder().encode(event))
+        await service.handleClickEvent(decoded)
+        #expect(fm.fileExists(atPath: file.path))
+        state.showCommonDirs = true
+        await service.handleClickEvent(decoded)
+        #expect(!fm.fileExists(atPath: file.path))
+        #expect(try Data(contentsOf: target.appendingPathComponent("notes.txt")) == Data([3]))
+    }
+
     @Test func pgpDispatchRequiresAnEnabledActionAndAFileSelection() async {
         let state = MockState()
         state.actions = [.pgpEncrypt]

@@ -52,7 +52,8 @@ final class ActionService {
                 rid: event.itemId,
                 target: event.target,
                 trigger: event.trigger.rawValue,
-                optionKeyPressed: event.optionKeyPressed == true
+                optionKeyPressed: event.optionKeyPressed == true,
+                destinationID: event.destinationID
             )
         case .newFile:
             await createFile(rid: event.itemId, target: event.target)
@@ -65,10 +66,10 @@ final class ActionService {
 
     /// 复制路径到剪贴板
     func copyPath(_ target: [String]) {
-        if let dirPath = target.first {
+        if let text = FinderActionTargets.clipboardText(target) {
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
-            pasteboard.setString(dirPath, forType: .string)
+            pasteboard.setString(text, forType: .string)
         }
     }
 
@@ -126,7 +127,8 @@ final class ActionService {
     // MARK: - FileActions
 
     /// 动作分发入口
-    func actionHandler(rid: String, target: [String], trigger: String, optionKeyPressed: Bool = false) async {
+    func actionHandler(rid: String, target: [String], trigger: String, optionKeyPressed: Bool = false,
+                       destinationID: String? = nil) async {
         guard let rcitem = state.getActionItem(rid: rid) else {
             logger.warning("when actionHandler, but not have action \(rid)")
             return
@@ -137,7 +139,36 @@ final class ActionService {
             return
         }
         await command(self, ActionContext(action: rcitem, target: target, trigger: source,
-                                          optionKeyPressed: optionKeyPressed))
+                                          optionKeyPressed: optionKeyPressed, destinationID: destinationID))
+    }
+
+    func transfer(_ context: ActionContext, move: Bool) async {
+        guard context.action.enabled, context.trigger == .contextualItems, !context.target.isEmpty else { return }
+        let destination: URL
+        if let id = context.destinationID {
+            guard let folder = state.transferDestination(id: id) else { return }
+            destination = folder
+        } else {
+            let panel = NSOpenPanel()
+            panel.title = context.action.displayName
+            panel.canChooseFiles = false
+            panel.canChooseDirectories = true
+            panel.canCreateDirectories = true
+            NSApp.activate(ignoringOtherApps: true)
+            guard await panel.begin() == .OK, let folder = panel.url else { return }
+            destination = folder
+        }
+        let folder = await FileActionWorker.resolveDirectory(destination)
+        let inputs = await FileActionWorker.inspect(context.target, checkProtection: true)
+        var decisions: [URL: Bool] = [:]
+        guard await authorize(folder, decisions: &decisions) else { return }
+        for input in inputs {
+            guard await authorize(input.directory, decisions: &decisions) else { return }
+        }
+        let activity = FileActionActivity()
+        let failures = await FileActionWorker.transfer(inputs, to: folder, move: move)
+        activity.finish()
+        showFileFailures(failures)
     }
 
     func showArchives(_ target: [String], operation: ArchiveOperation, separately: Bool = false,

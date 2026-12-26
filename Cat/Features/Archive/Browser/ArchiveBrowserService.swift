@@ -107,7 +107,8 @@ nonisolated enum ArchiveBrowserService {
     }
 
     @concurrent
-    static func list(_ url: URL, password: String? = nil, progress: ArchiveProgress = ArchiveProgress()) async throws -> [ArchiveEntry] {
+    static func list(_ url: URL, password: String? = nil, encoding: ArchiveNameEncoding = .automatic,
+                     progress: ArchiveProgress = ArchiveProgress()) async throws -> [ArchiveEntry] {
         try await withTaskCancellationHandler {
             try validate(url, password: password)
             let entries: [ArchiveEntry]
@@ -116,7 +117,7 @@ nonisolated enum ArchiveBrowserService {
                                        password: password, limit: 32 * 1_024 * 1_024, progress: progress)
                 entries = try parseSevenZipListing(String(decoding: data, as: UTF8.self))
             } else {
-                entries = try SystemArchiveReader.list(url)
+                entries = try SystemArchiveReader.list(url, encoding: encoding)
             }
             try Task.checkCancellation()
             return entries
@@ -125,18 +126,18 @@ nonisolated enum ArchiveBrowserService {
 
     @concurrent
     static func preview(_ url: URL, entry: ArchiveEntry, password: String? = nil,
-                        progress: ArchiveProgress = ArchiveProgress()) async throws -> Data {
+                        encoding: ArchiveNameEncoding = .automatic, progress: ArchiveProgress = ArchiveProgress()) async throws -> Data {
         try await withTaskCancellationHandler {
             try validate(url, password: password)
             guard entry.canPreview else { throw ArchiveBrowserError.entryUnavailable }
             guard entry.size <= previewLimit else { throw ArchiveBrowserError.previewTooLarge }
-            if ArchiveService.usesSevenZip(for: url) {
+            if encoding == .automatic && ArchiveService.usesSevenZip(for: url) {
                 // stdout only: archive paths never become filesystem destinations.
                 // -spd disables wildcard expansion, so a literal '*' selects one entry.
                 return try capture(url: url, arguments: ["x", "-so", "-spd", "-bd", "-bb0", "--", url.path, entry.path],
                                    password: password, limit: previewLimit, progress: progress)
             }
-            return try SystemArchiveReader.read(url, entry: entry, limit: previewLimit)
+            return try SystemArchiveReader.read(url, entry: entry, limit: previewLimit, encoding: encoding, password: password)
         } onCancel: { progress.cancel() }
     }
 

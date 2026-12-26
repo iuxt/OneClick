@@ -25,7 +25,14 @@ final class ArchiveBrowserModel: ObservableObject {
     @Published var sortOrder = [ArchiveEntrySortComparator()] {
         didSet { if sortOrder != oldValue { updateVisibleEntries() } }
     }
-    @Published var selection: String?
+    @Published var selectedIDs: [String] = []
+    var selection: String? {
+        get { selectedIDs.count == 1 ? selectedIDs.first : nil }
+        set { selectedIDs = newValue.map { [$0] } ?? [] }
+    }
+    @Published private(set) var encoding: ArchiveNameEncoding = .automatic
+    private var dragTasks: [UUID: Task<Void, Error>] = [:]
+
     private var index = ArchiveBrowserIndex()
     private var searchTask: Task<Void, Never>?
     private var password: String?
@@ -51,6 +58,14 @@ final class ArchiveBrowserModel: ObservableObject {
     }
 
     var selectedEntry: ArchiveEntry? { selection.flatMap { index.byID[$0] } }
+
+    func changeEncoding(_ value: ArchiveNameEncoding) {
+        guard !closed, !loading, !verifying, !extracting, !dragExtracting, value != encoding else { return }
+        encoding = value
+        selection = nil
+        folder = ""
+        reload()
+    }
 
     func reload() { load(password: password) }
 
@@ -90,7 +105,7 @@ final class ArchiveBrowserModel: ObservableObject {
         task = Task { [weak self] in
             guard let self else { return }
             do {
-                let listed = try await ArchiveBrowserService.list(url, password: password)
+                let listed = try await ArchiveBrowserService.list(url, password: password, encoding: encoding)
                 try Task.checkCancellation()
                 let built = try await ArchiveBrowserIndex.build(listed)
                 try Task.checkCancellation()
@@ -108,11 +123,8 @@ final class ArchiveBrowserModel: ObservableObject {
                    [.passwordRequired, .incorrectPassword, .invalidPassword].contains(archiveError) { needsPassword = true }
             }
             loading = false
-            if error != nil || selectedEntry == nil {
-                selection = nil
-            } else {
-                showPreview()
-            }
+            selectedIDs = error == nil ? selectedIDs.filter { index.byID[$0] != nil } : []
+            if selectedEntry != nil { showPreview() }
             if error == nil, verificationNeedsPassword, password != nil { verify() }
         }
     }
@@ -164,7 +176,7 @@ final class ArchiveBrowserModel: ObservableObject {
         previewTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let prepared = try await ArchivePreparedPreview.prepare(url, entry: entry, password: password)
+                let prepared = try await ArchivePreparedPreview.prepare(url, entry: entry, password: password, encoding: encoding)
                 guard !Task.isCancelled else {
                     await ArchivePreparedPreview.removeDirectory(prepared.directory)
                     return
@@ -198,7 +210,13 @@ final class ArchiveBrowserModel: ObservableObject {
 
     func navigate(to path: String) { selection = nil; folder = path; search = ""; showPreview() }
 
-    func extract(closeWindow: @escaping () -> Void) {
+    func extractSelected(into folder: URL) {
+        let selected = selectedIDs.compactMap { index.byID[$0] }
+        guard !selected.isEmpty, selected.count == selectedIDs.count else { return }
+        extract(selection: selected, destination: folder, closeWindow: {})
+    }
+
+    func extract(selection: [ArchiveEntry]? = nil, destination: URL? = nil, closeWindow: @escaping () -> Void) {
         guard !closed, !loading, !extracting, !verifying, !dragExtracting else { return }
         extracting = true
         extractionError = nil
@@ -206,7 +224,19 @@ final class ArchiveBrowserModel: ObservableObject {
         extractionTask = Task {
             defer { extracting = false }
             do {
-                _ = try await extractArchive(url, password)
+                if let selection, let destination {
+                    let outputs = try await ArchiveDragExtraction.extract(url, selection: selection, into: destination,
+                                                                          password: password, encoding: encoding)
+                    try Task.checkCancellation()
+                    NSWorkspace.shared.activateFileViewerSelecting(outputs)
+                    return
+                }
+                if encoding == .automatic {
+                    _ = try await extractArchive(url, password)
+                } else {
+                    _ = try await ArchiveDragExtraction.extract(url, selection: nil, into: url.deletingLastPathComponent(),
+                                                                 password: password, encoding: encoding)
+                }
                 try Task.checkCancellation()
                 close()
                 closeWindow()
@@ -266,15 +296,32 @@ final class ArchiveBrowserModel: ObservableObject {
     }
 
     func extractDraggedEntry(_ entry: ArchiveEntry, to destination: URL) async throws {
-        guard canDrag(entry) else { throw ArchiveBrowserError.extractionUnavailable }
+        guard !closed, !loading, !extracting, !verifying, entry.canExtract else {
+            throw ArchiveBrowserError.extractionUnavailable
+        }
+        // Finder asks for multiple promised files concurrently. Run them in order
+        // to bound memory and the number of simultaneous archive readers.
+        let previous = dragExtractionTask
+        if dragTasks.isEmpty { extractionError = nil }
         dragExtracting = true
-        extractionError = nil
         clearVerificationResult()
         let archive = url
         let password = self.password
-        let extraction = Task { try await ArchiveDragExtraction.extract(archive, entry: entry, to: destination, password: password) }
+        let encoding = self.encoding
+        let id = UUID()
+        let extraction = Task {
+            _ = await previous?.result
+            try Task.checkCancellation()
+            guard !closed else { throw CancellationError() }
+            try await ArchiveDragExtraction.extract(archive, entry: entry, to: destination,
+                                                    password: password, encoding: encoding)
+        }
         dragExtractionTask = extraction
-        defer { dragExtracting = false; dragExtractionTask = nil }
+        dragTasks[id] = extraction
+        defer {
+            dragTasks[id] = nil
+            if dragTasks.isEmpty { dragExtracting = false; dragExtractionTask = nil }
+        }
         do {
             try await withTaskCancellationHandler { try await extraction.value } onCancel: { extraction.cancel() }
         } catch {
@@ -291,7 +338,7 @@ final class ArchiveBrowserModel: ObservableObject {
         guard !closed else { return }
         closed = true
         task?.cancel(); previewTask?.cancel(); searchTask?.cancel(); extractionTask?.cancel(); verificationTask?.cancel()
-        dragExtractionTask?.cancel()
+        for drag in dragTasks.values { drag.cancel() }
         password = nil
         if let previewDirectory { Task { await ArchivePreparedPreview.removeDirectory(previewDirectory) } }
     }

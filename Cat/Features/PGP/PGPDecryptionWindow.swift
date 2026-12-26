@@ -16,6 +16,21 @@ final class PGPDecryptionWindowPresenter: NSObject, NSWindowDelegate {
         }
     }
 
+    func openVerification(_ signature: URL) {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: PGPVerificationView(signature: signature)))
+        window.title = AppLocalization.localized("Signature Verification")
+        window.isReleasedWhenClosed = false
+        window.styleMask = [.titled, .closable, .resizable]
+        window.applyCatChrome()
+        window.setContentSize(NSSize(width: 560, height: 360))
+        window.contentMinSize = NSSize(width: 460, height: 320)
+        window.center()
+        window.delegate = self
+        windows.insert(window)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
     private func open(_ files: [URL]) {
         var seen = Set<URL>()
         let files = files.map(\.standardizedFileURL).filter { seen.insert($0).inserted }

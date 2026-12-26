@@ -31,6 +31,8 @@ final class RCRuntime {
             await actions.showChecksums(urls.map(\.path))
         case .encrypt:
             await actions.showPGPEncryption(urls.map(\.path))
+        case .verify:
+            if let signature = urls.first { decryption.openVerification(signature) }
         case .decrypt:
             await decryption.openMessages(urls)
         }

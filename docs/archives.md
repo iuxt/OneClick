@@ -133,8 +133,12 @@ Text up to 2 MiB is shown in a selectable text pane, images display inline, and
 Preview content is limited to 64 MiB, including incorrectly declared sizes.
 **Extract All…** uses the same collision protection as **Extract Here** and
 keeps existing destination files.
-Drag a file or folder from the file list into Finder or onto the desktop to
-extract only that item. Folders retain their contents and directory structure.
+Use Command-click or Shift-click to select multiple files and folders. Choose
+**Extract Selected…** to pick a destination, or drag the selection into Finder
+or onto the desktop. Each selected item appears directly in the destination.
+Folders retain their contents and directory structure. Selecting a folder and
+one of its children extracts that subtree once. **Extract Selected…** adds a
+numbered suffix for duplicate names. Finder handles naming for drops.
 Extraction begins after dropping and is not subject to the preview size limit.
 Existing destination items are never overwritten. Encrypted items use the
 window's password; if prompted, unlock and drag the item again. Closing the
@@ -145,6 +149,16 @@ details. Encrypted archives prompt for a password and retry verification after
 unlocking. Compressed TAR files are checked for both stream integrity and readable TAR contents.
 Closing the browser cancels verification. Refreshing clears the result and reloads
 the preview if the selected entry still exists.
+
+For a ZIP created on Windows with unreadable names, change **Filename Encoding**
+at the top of the browser. Try GBK or GB18030 for Simplified Chinese, BIG5
+for Traditional Chinese, CP932 for Japanese, or CP949 for Korean. CP1252,
+CP437 and UTF-8 are also available. The picker remains available if the first
+listing fails. The choice applies to that window’s listing, preview, drag,
+selected extraction and **Extract All…**. It does not modify the archive or
+change Finder’s direct extraction actions. Manual encoding uses libarchive.
+Links, duplicate paths and unsafe paths
+prevent extraction of the affected selection. Split ZIPs use automatic decoding.
 
 Under **Archive Associations**, select any unassociated formats and click
 **Associate Selected Formats**. macOS may request consent. Launching Cat

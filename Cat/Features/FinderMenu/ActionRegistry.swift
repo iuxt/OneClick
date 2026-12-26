@@ -4,6 +4,7 @@ struct ActionContext {
     let target: [String]
     let trigger: MenuTrigger
     let optionKeyPressed: Bool
+    var destinationID: String?
 }
 
 @MainActor
@@ -16,6 +17,8 @@ struct ActionRegistry {
 
     static let standard: ActionRegistry = {
         var commands: [String: Command] = [
+            RCAction.copyToID: { await $0.transfer($1, move: false) },
+            RCAction.moveToID: { await $0.transfer($1, move: true) },
             RCAction.copyPath.id: { $0.copyPath($1.target) },
             RCAction.deleteDirect.id: { service, context in
                 await service.deleteFoldorFile(context.target, context.trigger.rawValue,

@@ -67,6 +67,8 @@ final class ActionEntity {
             ActionEntity(id: "extract-and-delete", name: "Extract and Delete Archive", icon: "shippingbox", isEnabled: true, sortOrder: 17),
             ActionEntity(id: "auto-extract", name: "Auto Extract", icon: "shippingbox", isEnabled: true, sortOrder: 18),
             ActionEntity(id: RCAction.pgpEncryptID, name: "Sign/Encrypt with PGP…", icon: "lock.doc", sortOrder: 19),
+            ActionEntity(id: RCAction.copyToID, name: "Copy To", icon: "doc.on.doc", sortOrder: 20),
+            ActionEntity(id: RCAction.moveToID, name: "Move To", icon: "folder.badge.arrow.forward", sortOrder: 21),
         ]
     }
 }

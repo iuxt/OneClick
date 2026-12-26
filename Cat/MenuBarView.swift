@@ -209,6 +209,7 @@ private extension FileTool {
         case .compress: "doc.zipper"
         case .checksums: "number"
         case .encrypt: "lock.doc"
+        case .verify: "signature"
         case .decrypt: "lock.open"
         }
     }
@@ -217,7 +218,7 @@ private extension FileTool {
         switch self {
         case .openArchive, .compress: .orange
         case .checksums: .blue
-        case .encrypt, .decrypt: .teal
+        case .encrypt, .decrypt, .verify: .teal
         }
     }
 }

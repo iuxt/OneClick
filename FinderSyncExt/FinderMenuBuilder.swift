@@ -188,6 +188,32 @@ struct FinderMenuBuilder {
         if !isHostAppRunning && action.id != FinderSyncExt.copyPathActionId {
             item.isEnabled = false
         }
+        if action.id == RCAction.copyToID || action.id == RCAction.moveToID {
+            let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+            let enabled = isHostAppRunning && trigger == .contextualItems && !selected.isEmpty
+            item.isEnabled = enabled
+            let folders = target.connection.cachedMenuConfig?.commonDirs ?? []
+            if folders.isEmpty {
+                item.title += "…"
+            } else {
+                let menu = NSMenu(title: action.name)
+                menu.autoenablesItems = false
+                func add(_ title: String, id: String? = nil) {
+                    let child = menu.addItem(withTitle: title, action: item.action, keyEquivalent: "")
+                    child.target = target
+                    child.tag = item.tag
+                    child.isEnabled = enabled
+                    var data = ["trigger": trigger.rawValue]
+                    data["destination"] = id
+                    child.representedObject = data
+                }
+                for folder in folders { add(folder.name, id: folder.id) }
+                menu.addItem(.separator())
+                add(AppLocalization.localized("Choose Folder…"))
+                item.action = nil
+                item.submenu = menu
+            }
+        }
         if action.id == FinderSyncExt.deleteDirectActionId {
             let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
             item.isEnabled = isHostAppRunning && FinderActionTargets.canDelete(

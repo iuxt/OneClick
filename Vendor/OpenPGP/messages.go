@@ -384,6 +384,49 @@ func decrypt(req request, keys openpgp.EntityList) (*decryptionReport, error) {
 	return report, nil
 }
 
+func verifyDetached(req request, keys openpgp.EntityList) (*decryptionReport, error) {
+	input, err := openRegular(req.Input)
+	if err != nil {
+		return nil, err
+	}
+	defer input.Close()
+	signature, err := openRegular(req.Signature)
+	if err != nil {
+		return nil, err
+	}
+	defer signature.Close()
+	buffered := bufio.NewReader(signature)
+	first, err := buffered.Peek(1)
+	if err != nil {
+		return nil, err
+	}
+	var body io.Reader = buffered
+	if first[0]&0x80 == 0 {
+		block, err := armor.Decode(buffered)
+		if err != nil || block.Type != openpgp.SignatureType {
+			return nil, fmt.Errorf("expected a detached OpenPGP signature")
+		}
+		body = block.Body
+	}
+	message, err := openpgp.VerifyDetachedSignatureReader(keys, input, body, nil)
+	if err != nil {
+		return nil, err
+	}
+	// The library finalizes each signature only after the signed file reaches EOF.
+	if _, err := io.Copy(io.Discard, message.UnverifiedBody); err != nil {
+		return nil, err
+	}
+	report := &decryptionReport{RecipientIDs: []string{}, Signatures: []signatureInfo{}}
+	for _, candidate := range message.SignatureCandidates {
+		info, _ := describeSignature(candidate)
+		if candidate.SignedBy == nil && candidate.SignatureError == nil {
+			info.Status = "unknownSigner"
+		}
+		report.Signatures = append(report.Signatures, info)
+	}
+	return report, nil
+}
+
 func describeSignature(candidate *openpgp.SignatureCandidate) (signatureInfo, bool) {
 	info := signatureInfo{KeyID: keyID(candidate.IssuerKeyId)}
 	fpr := candidate.IssuerFingerprint

@@ -7,6 +7,7 @@ enum FileTool: String, CaseIterable {
     case compress = "Compress Files…"
     case checksums = "Calculate Checksums…"
     case encrypt = "Sign/Encrypt with PGP…"
+    case verify = "Verify PGP Signature…"
     case decrypt = "Open Encrypted Files…"
 
     var title: String { AppLocalization.localized(rawValue) }
@@ -25,10 +26,12 @@ enum FileTool: String, CaseIterable {
         panel.title = title
         panel.canChooseFiles = true
         panel.canChooseDirectories = self == .compress
-        panel.allowsMultipleSelection = self != .openArchive
+        panel.allowsMultipleSelection = self != .openArchive && self != .verify
         switch self {
         case .openArchive:
             panel.delegate = ArchiveFilter.shared
+        case .verify:
+            panel.allowedContentTypes = ["sig", "asc"].compactMap { UTType(filenameExtension: $0) }
         case .decrypt:
             panel.allowedContentTypes = PGPEncryptedFile.extensions.union(["asc"]).compactMap {
                 UTType(filenameExtension: $0)

@@ -91,6 +91,90 @@ struct ArchiveDragExtractionTests {
         #expect(permissions.intValue & 0o100 != 0)
     }
 
+    @Test(arguments: [ArchiveOperation.zip, .sevenZip, .tarGzip, .encryptedZip, .encryptedSevenZip])
+    func multiSelectionIncludesEachSubtreeOnce(operation: ArchiveOperation) async throws {
+        let root = try temporaryDirectory()
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        let out = root.appendingPathComponent("out")
+        try fm.createDirectory(at: out, withIntermediateDirectories: false)
+        let sources = ["left", "right", "folder"].map { root.appendingPathComponent($0) }
+        for source in sources {
+            try fm.createDirectory(at: source, withIntermediateDirectories: false)
+            try Data(source.lastPathComponent.utf8).write(to: source.appendingPathComponent("a.txt"))
+            try Data().write(to: source.appendingPathComponent("b.txt"))
+        }
+        let password = operation.isEncryptedCompression ? "test" : nil
+        let archive = try await ArchiveService.perform(.init(operation: operation, urls: sources), password: password)
+        let entries = try await ArchiveBrowserService.list(archive, password: password)
+        let selected = try ["left/a.txt", "folder/a.txt", "folder", "right/a.txt"].map { path in
+            try #require(entries.first { $0.normalizedPath == path })
+        }
+        try Data([1]).write(to: out.appendingPathComponent("a.txt"))
+        let results = try await ArchiveDragExtraction.extract(archive, selection: selected, into: out, password: password)
+        #expect(results.map(\.lastPathComponent) == ["a (2).txt", "folder", "a (3).txt"])
+        #expect(try String(contentsOf: results[0], encoding: .utf8) == "left")
+        #expect(try String(contentsOf: results[2], encoding: .utf8) == "right")
+        #expect(try fm.contentsOfDirectory(atPath: results[1].path).sorted() == ["a.txt", "b.txt"])
+        #expect(try Data(contentsOf: out.appendingPathComponent("a.txt")) == Data([1]))
+        #expect(try fm.contentsOfDirectory(atPath: out.path).count == 4)
+    }
+
+    @Test func legacyZIPEncodingAppliesToListingPreviewDragAndFullExtraction() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = root.appendingPathComponent("legacy.zip")
+        // An unflagged ZIP with the GBK bytes D6 D0 CE C4 for 中文 in both headers.
+        let bytes = try #require(Data(base64Encoded: "UEsDBBQAAAAAAOyiml0Mfn/YBAAAAAQAAAAIAAAA1tDOxC50eHR0ZXN0UEsBAhQDFAAAAAAA7KKaXQx+f9gEAAAABAAAAAgAAAAAAAAAAAAAAIABAAAAANbQzsQudHh0UEsFBgAAAAABAAEANgAAACoAAAAAAA=="))
+        try bytes.write(to: archive)
+        let list = try await ArchiveBrowserService.list(archive, encoding: .gbk)
+        let file = try #require(list.first)
+        #expect(file.name == "中文.txt")
+        #expect(try await ArchiveBrowserService.preview(archive, entry: file, encoding: .gbk) == Data("test".utf8))
+        let drop = root.appendingPathComponent(file.name)
+        try await ArchiveDragExtraction.extract(archive, entry: file, to: drop, password: nil, encoding: .gbk)
+        #expect(try Data(contentsOf: drop) == Data("test".utf8))
+        let output = try await ArchiveDragExtraction.extract(archive, selection: nil, into: root, password: nil, encoding: .gbk)
+        #expect(try Data(contentsOf: output[0].appendingPathComponent("中文.txt")) == Data("test".utf8))
+        #expect(try Data(contentsOf: archive) == bytes)
+    }
+
+    @Test @MainActor func simultaneousDropsFromOneBrowserComplete() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = ["a.txt", "b.txt"].map { root.appendingPathComponent($0) }
+        for file in files { try Data(file.lastPathComponent.utf8).write(to: file) }
+        let archive = try await ArchiveService.perform(.init(operation: .zip, urls: files))
+        let model = ArchiveBrowserModel(url: archive)
+        defer { model.close() }
+        model.load()
+        try await waitUntil { !model.loading }
+        let tasks = model.entries.map { entry in
+            Task { try await model.extractDraggedEntry(entry, to: root.appendingPathComponent("drop-" + entry.name)) }
+        }
+        for task in tasks { try await task.value }
+        for file in files {
+            let drop = root.appendingPathComponent("drop-" + file.lastPathComponent)
+            #expect(try Data(contentsOf: drop) == Data(file.lastPathComponent.utf8))
+        }
+        #expect(!model.dragExtracting)
+    }
+
+    @Test func manualEncodingRespectsEncryptedZIPPasswords() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("test.txt")
+        try Data("test".utf8).write(to: source)
+        let archive = try await ArchiveService.perform(.init(operation: .encryptedZip, urls: [source]), password: "test")
+        let entries = try await ArchiveBrowserService.list(archive, encoding: .gbk)
+        let file = try #require(entries.first)
+        await #expect(throws: ArchiveError.passwordRequired) {
+            try await ArchiveBrowserService.preview(archive, entry: file, encoding: .gbk)
+        }
+        let result = try await ArchiveBrowserService.preview(archive, entry: file, password: "test", encoding: .gbk)
+        #expect(result == Data("test".utf8))
+    }
+
     @Test func rejectsUnsafeSubtreesAndDuplicateNames() throws {
         let folder = ArchiveEntry(path: "folder", size: 0, isDirectory: true)
         let file = ArchiveEntry(path: "folder/file", size: 1, isDirectory: false)

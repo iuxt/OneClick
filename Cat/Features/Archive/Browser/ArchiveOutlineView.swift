@@ -26,7 +26,7 @@ struct ArchiveOutlineView: NSViewRepresentable {
         outline.intercellSpacing = NSSize(width: 8, height: 0)
         outline.indentationPerLevel = 16
         outline.columnAutoresizingStyle = .noColumnAutoresizing
-        outline.allowsMultipleSelection = false
+        outline.allowsMultipleSelection = true
         outline.allowsEmptySelection = true
         outline.allowsColumnReordering = false
         outline.setDraggingSourceOperationMask(.copy, forLocal: false)
@@ -93,11 +93,21 @@ struct ArchiveOutlineView: NSViewRepresentable {
             coordinator.suppressSelection = false
         }
         coordinator.suppressSelection = true
-        if let id = model.selection, let node = coordinator.nodes[id] {
+        let ids = model.selectedIDs
+        let rows = IndexSet(ids.compactMap { id -> Int? in
+            guard let node = coordinator.nodes[id] else { return nil }
             let row = outline.row(forItem: node)
-            if row >= 0 { outline.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
-            else { outline.deselectAll(nil) }
-        } else { outline.deselectAll(nil) }
+            return row >= 0 ? row : nil
+        })
+        if outline.selectedRowIndexes != rows {
+            outline.selectRowIndexes(rows, byExtendingSelection: false)
+        }
+        if rows.count != ids.count {
+            Task { @MainActor [weak outline] in
+                guard let outline, model.selectedIDs == ids, outline.selectedRowIndexes == rows else { return }
+                coordinator.syncSelection(outline)
+            }
+        }
         coordinator.suppressSelection = false
     }
 
@@ -146,6 +156,14 @@ struct ArchiveOutlineView: NSViewRepresentable {
 
         func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
             guard let node = item as? Node, parent.model.canDrag(node.entry) else { return nil }
+            var parentPath = node.entry.parent
+            while !parentPath.isEmpty {
+                if let ancestor = nodes[parentPath] ?? nodes[parentPath + "/"] {
+                    let row = outlineView.row(forItem: ancestor)
+                    if row >= 0 && outlineView.isRowSelected(row) { return nil }
+                }
+                parentPath = parentPath.components(separatedBy: "/").dropLast().joined(separator: "/")
+            }
             return ArchiveDragPromise(entry: node.entry, model: parent.model).provider()
         }
 
@@ -216,7 +234,13 @@ struct ArchiveOutlineView: NSViewRepresentable {
 
         func outlineViewSelectionDidChange(_ notification: Notification) {
             guard !suppressSelection, let outline else { return }
-            parent.model.selection = (outline.item(atRow: outline.selectedRow) as? Node)?.entry.id
+            syncSelection(outline)
+        }
+
+        func syncSelection(_ outline: NSOutlineView) {
+            parent.model.selectedIDs = outline.selectedRowIndexes.compactMap {
+                (outline.item(atRow: $0) as? Node)?.entry.id
+            }
         }
 
         func outlineViewItemDidExpand(_ notification: Notification) {

@@ -1,6 +1,15 @@
 import Foundation
 
 nonisolated enum FinderActionTargets {
+    static func clipboardText(_ paths: [String], namesOnly: Bool = false, shellQuoted: Bool = false) -> String? {
+        guard !paths.isEmpty else { return nil }
+        let values = namesOnly ? paths.map { ($0 as NSString).lastPathComponent } : paths
+        if shellQuoted {
+            return values.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
+        }
+        return values.joined(separator: "\n")
+    }
+
     static func resolve(trigger: MenuTrigger, selected: [URL], container: URL?) -> [String] {
         // Finder can keep an unrelated window selection while targeting the sidebar.
         if trigger == .contextualContainer || trigger == .contextualSidebar {

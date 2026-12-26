@@ -225,6 +225,10 @@ extension RCAction {
     ])
     var isArchive: Bool { Self.archiveIDs.contains(id) }
 
+    nonisolated static let copyToID = "copy-to"
+    nonisolated static let moveToID = "move-to"
+    static let copyTo = RCAction(id: copyToID, name: "Copy To", idx: 20, icon: "doc.on.doc")
+    static let moveTo = RCAction(id: moveToID, name: "Move To", idx: 21, icon: "folder.badge.arrow.forward")
     static let copyPath = RCAction(id: "copy-path", name: "Copy Path", enabled: true, idx: 0, icon: "doc.on.doc")
     static let deleteDirect = RCAction(id: "delete-direct", name: "Delete Direct", enabled: true, idx: 1, icon: "trash")
     static let hideFileDir = RCAction(id: "hide", name: "Hide", enabled: false, idx: 2, icon: "eye.slash")
@@ -255,7 +259,7 @@ extension RCAction {
         .compressZipSeparately, .compressSevenZipSeparately,
         .compressZipAndDelete, .compressSevenZipAndDelete,
         .compressZipSeparatelyAndDelete, .compressSevenZipSeparatelyAndDelete,
-        .extractAndDelete, .autoExtract, .pgpEncrypt,
+        .extractAndDelete, .autoExtract, .pgpEncrypt, .copyTo, .moveTo,
     ]
 }
 
@@ -446,6 +450,8 @@ extension RCAction {
     /// 本地化显示名称
     var displayName: String {
         switch id {
+        case Self.copyToID: return AppLocalization.localized("Copy To")
+        case Self.moveToID: return AppLocalization.localized("Move To")
         case "copy-path": return AppLocalization.localized("Copy Path")
         case "delete-direct": return AppLocalization.localized("Delete Direct")
         case "hide": return AppLocalization.localized("Hide")

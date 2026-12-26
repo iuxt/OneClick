@@ -22,6 +22,22 @@ struct ArchiveBrowserView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if ArchiveFormat.suffix(for: model.url) == "zip" {
+                HStack {
+                    Picker(AppLocalization.localized("Filename Encoding"), selection: Binding(
+                        get: { model.encoding }, set: model.changeEncoding
+                    )) {
+                        ForEach(ArchiveNameEncoding.allCases, id: \.self) { encoding in
+                            Text(encoding.title).tag(encoding)
+                        }
+                    }
+                    .fixedSize()
+                    .disabled(busy)
+                    Spacer()
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 12)
+            }
             Divider()
             workspace
                 .padding(.horizontal, 24)
@@ -71,6 +87,18 @@ struct ArchiveBrowserView: View {
             Spacer(minLength: 16)
             Button(AppLocalization.localized("Verify Archive"), systemImage: "checkmark.shield") { model.verify() }
                 .disabled(busy)
+            Button(AppLocalization.localized("Extract Selected…"), systemImage: "square.and.arrow.down") {
+                Task {
+                    let panel = NSOpenPanel()
+                    panel.title = AppLocalization.localized("Extract Selected…")
+                    panel.canChooseFiles = false
+                    panel.canChooseDirectories = true
+                    panel.canCreateDirectories = true
+                    panel.directoryURL = model.url.deletingLastPathComponent()
+                    if await panel.begin() == .OK, let folder = panel.url { model.extractSelected(into: folder) }
+                }
+            }
+            .disabled(busy || model.error != nil || model.selectedIDs.isEmpty)
             Button(AppLocalization.localized("Extract All…"), systemImage: "archivebox") { model.extract(closeWindow: close) }
                 .buttonStyle(.borderedProminent)
                 .disabled(busy || model.error != nil)
@@ -331,8 +359,8 @@ struct ArchiveBrowserView: View {
     private var contentsFooter: some View {
         HStack(spacing: 10) {
             Text(String(format: AppLocalization.localized("%lld files, %lld folders"), Int64(model.fileCount), Int64(model.folderCount)))
-            if model.selectedEntry != nil {
-                Text(String(format: AppLocalization.localized("%lld selected"), Int64(1)))
+            if !model.selectedIDs.isEmpty {
+                Text(String(format: AppLocalization.localized("%lld selected"), Int64(model.selectedIDs.count)))
             }
             Spacer(minLength: 10)
             Text(String(format: AppLocalization.localized("Archive Size: %@"), fileSize(model.archiveSize)))
@@ -408,7 +436,10 @@ struct ArchiveBrowserView: View {
     }
 
     @ViewBuilder private var previewContent: some View {
-        if let text = model.previewText {
+        if model.selectedIDs.count > 1 {
+            ContentUnavailableView(String(format: AppLocalization.localized("%lld selected"), Int64(model.selectedIDs.count)),
+                                   systemImage: "doc.on.doc")
+        } else if let text = model.previewText {
             ArchiveTextPreview(text: text)
         } else if let image = model.previewImage {
             Image(nsImage: image).resizable().scaledToFit().padding(16)

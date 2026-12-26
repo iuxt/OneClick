@@ -57,7 +57,8 @@ extension FinderSyncExt {
 
         // 获取选中的文件/目录
         let selectedItems = FIFinderSyncController.default().selectedItemURLs() ?? []
-        guard let rawTrigger = sender.representedObject as? String,
+        let transfer = sender.representedObject as? [String: String]
+        guard let rawTrigger = transfer?["trigger"] ?? sender.representedObject as? String,
               let trigger = MenuTrigger(rawValue: rawTrigger) else { return }
         if (action.id == "hide" || action.id == "unhide") && !FinderActionTargets.canSetHidden(trigger: trigger) { return }
         if action.id == Self.deleteDirectActionId,
@@ -79,17 +80,20 @@ extension FinderSyncExt {
             itemType: .action,
             target: itemPaths,
             trigger: trigger,
-            optionKeyPressed: action.id == Self.deleteDirectActionId && optionPressed
+            optionKeyPressed: action.id == Self.deleteDirectActionId && optionPressed,
+            destinationID: transfer?["destination"]
         )
         connection.sendClickEvent(event)
     }
 
-    /// 快链路：复制路径（与主程序 ActionService.copyPath 语义一致，取第一项）
+    /// 快链路：复制路径（主程序离线时仍可用）
     private func copyPathsLocally(_ itemPaths: [String]) {
-        guard let first = itemPaths.first else { return }
+        let modifiers = NSEvent.modifierFlags
+        guard let text = FinderActionTargets.clipboardText(itemPaths, namesOnly: modifiers.contains(.shift),
+                                                          shellQuoted: modifiers.contains(.option)) else { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setString(first, forType: .string)
+        pasteboard.setString(text, forType: .string)
     }
 
     @objc func handleAppClick(_ sender: NSMenuItem) {
