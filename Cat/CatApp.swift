@@ -36,7 +36,7 @@ struct CatApp: App {
         MenuBarExtra(
             isInserted: $showMenuBarExtra
         ) {
-            MenuBarView(onQuit: appDelegate.runtime.connection.sendQuit)
+            MenuBarView(runtime: appDelegate.runtime)
         } label: {
             CatMenuBarLabel()
         }

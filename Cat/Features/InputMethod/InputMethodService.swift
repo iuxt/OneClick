@@ -170,6 +170,11 @@ final class InputMethodService: ObservableObject {
         currentSourceID = provider.currentID()
     }
 
+    var isEnabled: Bool {
+        get { configuration.enabled }
+        set { update { $0.enabled = newValue } }
+    }
+
     func update(_ change: (inout InputMethodConfiguration) -> Void) {
         var updated = configuration
         change(&updated)

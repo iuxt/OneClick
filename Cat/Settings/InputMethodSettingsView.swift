@@ -40,10 +40,7 @@ struct InputMethodSettingsView: View {
         Group {
             SettingsSection(footer: "Switch input methods when you activate an application. Manual changes remain available until the next app switch.") {
                 SettingsRow {
-                    SettingsSwitch("Automatically switch input methods", isOn: Binding(
-                        get: { service.configuration.enabled },
-                        set: { value in service.update { $0.enabled = value } }
-                    ))
+                    SettingsSwitch("Automatically switch input methods", isOn: $service.isEnabled)
                 }
                 SettingsRow {
                     LabeledContent(AppLocalization.localized("Current Input Method")) {
@@ -78,13 +75,13 @@ struct InputMethodSettingsView: View {
     }
 
     @ViewBuilder private var applicationRules: some View {
-        if !service.configuration.enabled {
+        if !service.isEnabled {
             CatPanel {
                 SettingsRow {
                     Label(AppLocalization.localized("Automatic Switching Off"), systemImage: "pause.circle")
                     Spacer()
                     Button(AppLocalization.localized("Enable Automatic Switching")) {
-                        service.update { $0.enabled = true }
+                        service.isEnabled = true
                     }
                 }
             }

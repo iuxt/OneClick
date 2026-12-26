@@ -26,6 +26,21 @@ private final class FakeInputMethods: InputMethodProviding {
 
 @MainActor
 struct InputMethodServiceTests {
+    @Test func togglingAutomaticSwitchingPersistsWithoutChangingRules() throws {
+        let name = "cat-input-test-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let service = InputMethodService(defaults: defaults, provider: FakeInputMethods())
+        let rule = InputMethodRule(bundleID: "editor", name: "Editor", sourceID: "chinese")
+        service.update { $0.setRule(rule) }
+        for enabled in [true, false] {
+            service.isEnabled = enabled
+            let restored = InputMethodService(defaults: defaults, provider: FakeInputMethods())
+            #expect(restored.isEnabled == enabled)
+            #expect(restored.configuration.rules == [rule])
+        }
+    }
+
     @Test func restoringARuleKeepsNameOrderAndOneEntryPerApp() {
         var config = InputMethodConfiguration()
         let editor = InputMethodRule(bundleID: "edit", name: "Editor", sourceID: "english")

@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct PGPSettingsView: View {
     let decryption: PGPDecryptionWindowPresenter
@@ -32,14 +31,10 @@ struct PGPSettingsView: View {
 
         SettingsSection("PGP Decryption") {
             SettingsRow {
-                Button(AppLocalization.localized("Open Encrypted Files…")) {
-                    let panel = NSOpenPanel()
-                    panel.allowedContentTypes = ["pgp", "gpg", "asc"].compactMap { UTType(filenameExtension: $0) }
-                    panel.allowsMultipleSelection = true
-                    panel.canChooseDirectories = false
-                    panel.begin { result in
-                        guard result == .OK else { return }
-                        Task { await decryption.openMessages(panel.urls) }
+                Button(FileTool.decrypt.title) {
+                    Task {
+                        let urls = await FileTool.decrypt.chooseFiles()
+                        if !urls.isEmpty { await decryption.openMessages(urls) }
                     }
                 }
             }
