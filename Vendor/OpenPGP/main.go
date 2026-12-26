@@ -1,4 +1,4 @@
-// oneclick-pgp is an app-bundled OpenPGP engine. Requests and responses are
+// cat-pgp is an app-bundled OpenPGP engine. Requests and responses are
 // JSON on stdin/stdout; file contents stream directly between files and OpenPGP.
 package main
 

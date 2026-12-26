@@ -33,7 +33,7 @@ if [[ "${#binaries[@]}" -gt 1 ]]; then
     xcrun lipo -create "${binaries[@]}" -output "$staging/universal"
     binaries=("$staging/universal")
 fi
-install -m 755 "${binaries[0]}" "$helpers/oneclick-pgp"
+install -m 755 "${binaries[0]}" "$helpers/cat-pgp"
 
 go_root="$(go env GOROOT)"
 go_license="$go_root/LICENSE"
@@ -61,5 +61,5 @@ done <<< "$modules"
 
 if [[ "${CODE_SIGNING_ALLOWED:-NO}" == YES ]]; then
     codesign --force --options runtime --timestamp=none --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" \
-        --entitlements "$SRCROOT/Vendor/7zip/7zz.entitlements" "$helpers/oneclick-pgp"
+        --entitlements "$SRCROOT/Vendor/7zip/7zz.entitlements" "$helpers/cat-pgp"
 fi

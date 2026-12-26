@@ -71,37 +71,37 @@
         }
       }
     },
-    "Menu too large. Disable some items in OneClick.": {
+    "Menu too large. Disable some items in Cat.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menu too large. Disable some items in OneClick."
+            "value": "Menu too large. Disable some items in Cat."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menú demasiado grande. Desactiva algunos elementos en OneClick."
+            "value": "Menú demasiado grande. Desactiva algunos elementos en Cat."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menu trop volumineux. Désactivez des éléments dans OneClick."
+            "value": "Menu trop volumineux. Désactivez des éléments dans Cat."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メニューが大きすぎます。OneClick で一部の項目を無効にしてください。"
+            "value": "メニューが大きすぎます。Cat で一部の項目を無効にしてください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "菜单过大，请在 OneClick 中停用部分菜单项。"
+            "value": "菜单过大，请在 Cat 中停用部分菜单项。"
           }
         }
       }
@@ -936,72 +936,72 @@
         }
       }
     },
-    "OneClick (loading...)": {
+    "Cat (loading...)": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick (loading...)"
+            "value": "Cat (loading...)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick (cargando...)"
+            "value": "Cat (cargando...)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick (chargement…)"
+            "value": "Cat (chargement…)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick（読み込み中...）"
+            "value": "Cat（読み込み中...）"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick（加载中...）"
+            "value": "Cat（加载中...）"
           }
         }
       }
     },
-    "OneClick: Click for menu options": {
+    "Cat: Click for menu options": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick: Click for menu options"
+            "value": "Cat: Click for menu options"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick: haz clic para ver las opciones del menú"
+            "value": "Cat: haz clic para ver las opciones del menú"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick : cliquez pour afficher les options du menu"
+            "value": "Cat : cliquez pour afficher les options du menu"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick: クリックしてメニューオプションを表示"
+            "value": "Cat: クリックしてメニューオプションを表示"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick：点按以显示菜单选项"
+            "value": "Cat：点按以显示菜单选项"
           }
         }
       }
@@ -1041,177 +1041,177 @@
         }
       }
     },
-    "OneClick is not running": {
+    "Cat is not running": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick is not running"
+            "value": "Cat is not running"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick no está en ejecución"
+            "value": "Cat no está en ejecución"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick n’est pas lancé"
+            "value": "Cat n’est pas lancé"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick が実行されていません"
+            "value": "Cat が実行されていません"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick 未运行"
+            "value": "Cat 未运行"
           }
         }
       }
     },
-    "Restart OneClick to restore the menu": {
+    "Restart Cat to restore the menu": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restart OneClick to restore the menu"
+            "value": "Restart Cat to restore the menu"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reinicia OneClick para restaurar el menú"
+            "value": "Reinicia Cat para restaurar el menú"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relancez OneClick pour rétablir le menu"
+            "value": "Relancez Cat pour rétablir le menu"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick を再起動するとメニューが復元されます"
+            "value": "Cat を再起動するとメニューが復元されます"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新启动 OneClick 后菜单将恢复"
+            "value": "重新启动 Cat 后菜单将恢复"
           }
         }
       }
     },
-    "This action requires OneClick to be running. Please launch OneClick and try again.": {
+    "This action requires Cat to be running. Please launch Cat and try again.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This action requires OneClick to be running. Please launch OneClick and try again."
+            "value": "This action requires Cat to be running. Please launch Cat and try again."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta acción requiere que OneClick esté en ejecución. Inicia OneClick e inténtalo de nuevo."
+            "value": "Esta acción requiere que Cat esté en ejecución. Inicia Cat e inténtalo de nuevo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette action nécessite que OneClick soit lancé. Veuillez lancer OneClick et réessayer."
+            "value": "Cette action nécessite que Cat soit lancé. Veuillez lancer Cat et réessayer."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この操作には OneClick の実行が必要です。OneClick を起動してもう一度お試しください。"
+            "value": "この操作には Cat の実行が必要です。Cat を起動してもう一度お試しください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此操作需要 OneClick 正在运行。请启动 OneClick 后重试。"
+            "value": "此操作需要 Cat 正在运行。请启动 Cat 后重试。"
           }
         }
       }
     },
-    "OneClick did not respond": {
+    "Cat did not respond": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick did not respond"
+            "value": "Cat did not respond"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick no respondió"
+            "value": "Cat no respondió"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick ne répond pas"
+            "value": "Cat ne répond pas"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick が応答しませんでした"
+            "value": "Cat が応答しませんでした"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OneClick 无响应"
+            "value": "Cat 无响应"
           }
         }
       }
     },
-    "The operation may not have been executed. Please check that OneClick is running.": {
+    "The operation may not have been executed. Please check that Cat is running.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The operation may not have been executed. Please check that OneClick is running."
+            "value": "The operation may not have been executed. Please check that Cat is running."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es posible que la operación no se haya ejecutado. Comprueba que OneClick esté en ejecución."
+            "value": "Es posible que la operación no se haya ejecutado. Comprueba que Cat esté en ejecución."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’opération n’a peut-être pas été exécutée. Vérifiez que OneClick est lancé."
+            "value": "L’opération n’a peut-être pas été exécutée. Vérifiez que Cat est lancé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作が実行されていない可能性があります。OneClick が実行されているか確認してください。"
+            "value": "操作が実行されていない可能性があります。Cat が実行されているか確認してください。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作可能未执行。请确认 OneClick 正在运行。"
+            "value": "操作可能未执行。请确认 Cat 正在运行。"
           }
         }
       }

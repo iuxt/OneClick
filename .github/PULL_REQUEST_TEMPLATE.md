@@ -40,7 +40,7 @@
 
 ```bash
 # Paste the output of:
-xcodebuild -project OneClick.xcodeproj -scheme OneClick -destination 'platform=macOS'
+xcodebuild -project Cat.xcodeproj -scheme Cat -destination 'platform=macOS'
 ```
 
 ## Checklist

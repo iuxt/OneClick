@@ -15,8 +15,8 @@ from xml.parsers.expat import ExpatError
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "VERSION"
-PROJECT = ROOT / "OneClick.xcodeproj/project.pbxproj"
-APP_TARGETS = ("OneClick", "FinderSyncExt")
+PROJECT = ROOT / "Cat.xcodeproj/project.pbxproj"
+APP_TARGETS = ("Cat", "FinderSyncExt")
 MAX_COMPONENT = 65534
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = rf"{NUMBER}\.{NUMBER}\.{NUMBER}"
@@ -25,7 +25,7 @@ CONFIGURATION = re.compile(
     r"^\t\t[^\r\n]+ = \{\r?\n\t\t\tisa = XCBuildConfiguration;\r?\n.*?^\t\t\};",
     re.MULTILINE | re.DOTALL,
 )
-APP_PLIST = re.compile(r"(?m)^\t{4}INFOPLIST_FILE = (OneClick|FinderSyncExt)/Info\.plist;\r?$")
+APP_PLIST = re.compile(r"(?m)^\t{4}INFOPLIST_FILE = (Cat|FinderSyncExt)/Info\.plist;\r?$")
 CONFIGURATION_NAME = re.compile(r"(?m)^\t{3}name = (Debug|Release);\r?$")
 MARKETING_VERSION = re.compile(r"(?m)^\t{4}MARKETING_VERSION = ([^;\r\n]+);\r?$")
 BUMP_INDEX = {"bump-major": 0, "bump-minor": 1, "bump-patch": 2}
@@ -62,7 +62,7 @@ def project_versions(text):
         version_parts(match[1], label)
         entries.append((configuration.start() + match.start(1), configuration.start() + match.end(1), match[1], label))
     if seen != {(target, name) for target in APP_TARGETS for name in ("Debug", "Release")}:
-        raise ValueError("Expected Debug/Release versions for OneClick and FinderSyncExt.")
+        raise ValueError("Expected Debug/Release versions for Cat and FinderSyncExt.")
     return entries
 
 

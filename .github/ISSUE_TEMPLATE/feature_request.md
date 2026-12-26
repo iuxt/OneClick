@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest a new feature or enhancement for OneClick
+about: Suggest a new feature or enhancement for Cat
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''

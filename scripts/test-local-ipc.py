@@ -2,7 +2,7 @@
 """macOS integration check for a non-sandboxed host and sandboxed Finder extension.
 
 Uses isolated app IDs, a disposable home-relative socket directory and the
-production transport. Never launches OneClick or accesses its settings/socket.
+production transport. Never launches Cat or accesses its settings/socket.
 """
 import importlib.util
 import pathlib
@@ -28,7 +28,7 @@ def run(*args):
 
 def main():
     suffix = uuid.uuid4().hex[:8]
-    relative = "/Library/Application Support/OneClickIPC-" + suffix
+    relative = "/Library/Application Support/CatIPC-" + suffix
     shared = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir) / relative.lstrip("/")
     # Keep bundles under .build, so the integration check leaves no repository files.
     (ROOT / ".build").mkdir(exist_ok=True)
@@ -40,14 +40,14 @@ def main():
                 "Shared/HintClickLaunch.swift", "Shared/LocalIPCTransport.swift",
                 "scripts/fixtures/LocalIPCProbe.swift", "-o", str(binary))
             bundles = {}
-            for role, source in [("extension", "FinderSyncExt"), ("host", "OneClick")]:
+            for role, source in [("extension", "FinderSyncExt"), ("host", "Cat")]:
                 bundle = (temporary / "host.app/Contents/PlugIns/FinderSyncExt.appex"
                           if role == "extension" else temporary / f"{role}.app")
                 executable = bundle / "Contents/MacOS/probe"
                 executable.parent.mkdir(parents=True)
                 shutil.copy2(binary, executable)
                 (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps({
-                    "CFBundleExecutable": "probe", "CFBundleIdentifier": f"cn.oneclick.ipctest.{role}",
+                    "CFBundleExecutable": "probe", "CFBundleIdentifier": f"iuxt.cat.ipctest.{role}",
                     "CFBundlePackageType": "APPL", "LSUIElement": True,
                 }))
                 source_entitlements = plistlib.loads((ROOT / source / f"{source}.entitlements").read_bytes())

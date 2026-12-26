@@ -24,7 +24,7 @@
       "Bash(rm:*)",
       "Bash(curl:*)",
       "Bash(/usr/bin/log show *)",
-      "Bash(xcodebuild -project OneClick.xcodeproj -scheme OneClick -destination 'platform=macOS' build)",
+      "Bash(xcodebuild -project Cat.xcodeproj -scheme Cat -destination 'platform=macOS' build)",
       "WebSearch",
       "WebFetch(domain:stackoverflow.com)",
       "Bash(pluginkit *)"

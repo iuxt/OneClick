@@ -35,7 +35,7 @@ enum HintClickLaunch {
 
 /// Shared by both targets so launch markers and the host settings use one ID.
 nonisolated enum SharedAppGroup {
-    static let hostBundleIdentifier = "cn.wflixu.oneclick"
+    static let hostBundleIdentifier = "iuxt.cat"
     static let identifier = "group.\(hostBundleIdentifier)"
 
     static let realHomeDirectory: URL = {
@@ -50,7 +50,7 @@ nonisolated enum SharedAppGroup {
     static var containerURL: URL? {
 #if RC_LOCAL_BUILD
         return realHomeDirectory
-            .appendingPathComponent("Library/Application Support/OneClickLocal", isDirectory: true)
+            .appendingPathComponent("Library/Application Support/CatLocal", isDirectory: true)
 #else
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
 #endif

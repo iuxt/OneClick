@@ -47,12 +47,12 @@ jobs:
         working-directory: Vendor/OpenPGP
         run: go test ./...
 
-      - name: Build OneClick
+      - name: Build Cat
         run: |
           set -euo pipefail
           /usr/bin/env -u GITLAB_TOKEN xcodebuild build \
-            -project OneClick.xcodeproj \
-            -scheme OneClick \
+            -project Cat.xcodeproj \
+            -scheme Cat \
             -configuration Debug \
             -destination "generic/platform=macOS" \
             ARCHS=arm64 \
@@ -66,11 +66,11 @@ jobs:
         run: |
           set -euo pipefail
           /usr/bin/env -u GITLAB_TOKEN xcodebuild test \
-            -project OneClick.xcodeproj \
-            -scheme OneClick \
+            -project Cat.xcodeproj \
+            -scheme Cat \
             -configuration Debug \
             -destination "platform=macOS" \
-            -only-testing:OneClickTests \
+            -only-testing:CatTests \
             ARCHS=arm64 \
             MACOSX_DEPLOYMENT_TARGET=27.0 \
             CODE_SIGNING_ALLOWED=NO \

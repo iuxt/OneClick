@@ -221,7 +221,7 @@ func TestDetachedSignatureVerifiesWithExportedPublicKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	message := []byte("OneClick OpenPGP test message")
+	message := []byte("Cat OpenPGP test message")
 	source := filepath.Join(root, "message.txt")
 	if err := os.WriteFile(source, message, 0600); err != nil {
 		t.Fatal(err)

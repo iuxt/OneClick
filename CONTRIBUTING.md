@@ -1,8 +1,8 @@
-# Contributing to OneClick
+# Contributing to Cat
 
-Thank you for your interest in contributing to OneClick! 🎉
+Thank you for your interest in contributing to Cat! 🎉
 
-OneClick is a macOS Finder enhancement tool built with Swift 6.2 and SwiftUI. This guide will help you get set up and make your first contribution.
+Cat is a macOS Finder enhancement tool built with Swift 6.2 and SwiftUI. This guide will help you get set up and make your first contribution.
 
 ## Table of Contents
 
@@ -41,14 +41,14 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 
 ```bash
 # Clone the repository
-git clone https://github.com/iuxt/OneClick.git
-cd OneClick
+git clone https://github.com/iuxt/Cat.git
+cd Cat
 
 # Open in Xcode
-open OneClick.xcodeproj
+open Cat.xcodeproj
 
 # Or build from CLI
-xcodebuild -project OneClick.xcodeproj -scheme OneClick -destination 'platform=macOS'
+xcodebuild -project Cat.xcodeproj -scheme Cat -destination 'platform=macOS'
 ```
 
 > **Note:** The FinderSync Extension requires code signing. When building for development, Xcode will automatically use your development team. You may need to adjust the signing settings in **Signing & Capabilities**.
@@ -56,17 +56,24 @@ xcodebuild -project OneClick.xcodeproj -scheme OneClick -destination 'platform=m
 ### Project Structure
 
 ```
-OneClick/
-├── OneClick/                    # Main application target
-│   ├── OneClickApp.swift        # App entry point
-│   ├── AppState.swift         # Global state management
+Cat/
+├── Cat/                    # Main application target
+│   ├── CatApp.swift        # App entry point
+│   ├── AppState.swift         # Menu settings and persistence entry point
+│   ├── App/                   # Runtime dependencies and host IPC
+│   ├── Core/                  # Configuration and file system services
+│   ├── Features/              # Archive, Checksum, FinderMenu, InputMethod, PGP
 │   ├── Model/                 # SwiftData models
 │   ├── Settings/              # Settings UI (SwiftUI)
 │   ├── Shared/                # Utilities & services
 │   └── Assets.xcassets/       # Images, icons, templates
 ├── FinderSyncExt/             # Finder extension target
 │   ├── FinderSyncExt.swift    # Extension entry point
-│   └── MenuItemClickable.swift # Menu item handlers
+│   ├── FinderConnection.swift # Host connection and click acknowledgements
+│   ├── FinderMenuBuilder.swift # Menu rendering
+│   ├── FinderMenuIcons.swift  # Icon cache
+│   └── FinderActionDispatcher.swift # Click handlers
+├── Shared/                    # Transport, menu models and shared policies
 └── specs/                     # Feature specifications & contracts
 ```
 
@@ -165,7 +172,8 @@ These are **hard constraints** from the project constitution:
 **Dual-Process Communication:**
 - The main app and Finder Sync extension use an [authenticated Unix domain socket](docs/ipc-security.md).
 - See `Shared/LocalIPCTransport.swift` for the transport and `Shared/Messager.swift` for message handling.
-- Always handle `isHostAppOpen` state — don't block if the main app isn't running.
+- Use `FinderConnection.isHostAppRunning` to disable host actions offline. Keep local copy-path actions available with a cached menu.
+- Add menu commands in [ActionRegistry](Cat/Features/FinderMenu/ActionRegistry.swift) and update [RCAction](Shared/RCBase.swift). The registry tests check both current actions and legacy shortcuts.
 
 ## Testing
 
@@ -173,13 +181,13 @@ Before submitting a PR, please verify:
 
 ```bash
 # Build the main app
-xcodebuild -project OneClick.xcodeproj -scheme OneClick -destination 'platform=macOS'
+xcodebuild -project Cat.xcodeproj -scheme Cat -destination 'platform=macOS'
 
 # Build the extension
-xcodebuild -project OneClick.xcodeproj -scheme FinderSyncExt -destination 'platform=macOS'
+xcodebuild -project Cat.xcodeproj -scheme FinderSyncExt -destination 'platform=macOS'
 
 # Run tests (if applicable)
-xcodebuild test -project OneClick.xcodeproj -scheme OneClick -destination 'platform=macOS'
+xcodebuild test -project Cat.xcodeproj -scheme Cat -destination 'platform=macOS'
 ```
 
 **Manual testing checklist:**
@@ -192,8 +200,8 @@ xcodebuild test -project OneClick.xcodeproj -scheme OneClick -destination 'platf
 
 ## Finding Issues to Work On
 
-- Browse [open issues](https://github.com/iuxt/OneClick/issues) — look for **`good first issue`** or **`help wanted`** labels.
-- If you have an idea, [open a discussion](https://github.com/iuxt/OneClick/issues) first to get feedback before writing code.
+- Browse [open issues](https://github.com/iuxt/Cat/issues) — look for **`good first issue`** or **`help wanted`** labels.
+- If you have an idea, [open a discussion](https://github.com/iuxt/Cat/issues) first to get feedback before writing code.
 
 ---
 

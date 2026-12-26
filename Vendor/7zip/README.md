@@ -26,7 +26,7 @@ into separate directories and run:
 lipo -create mac-arm64/7zz mac-x64/7zz -output 7zz
 ```
 
-The build copies `7zz` into `OneClick.app/Contents/Helpers/` and signs the copy with
+The build copies `7zz` into `Cat.app/Contents/Helpers/` and signs the copy with
 `7zz.entitlements`, an empty entitlement set; the non-sandboxed host and helper
 use normal filesystem access. Signing changes the hash of
 the app-bundled copy; the vendored file remains the upstream binary.
@@ -37,7 +37,7 @@ RAR-compatible compressor. The complete upstream source archive is distributed
 alongside the executable as `7zip-26.06-src.tar.xz` and copied into the app's
 `Resources/7zip/` directory. It is also available at the corresponding-source
 URL above. 7-Zip is a separate command line program,
-not linked into OneClick. Replacement compatible executables can be built from
+not linked into Cat. Replacement compatible executables can be built from
 that source; sign the replacement with the same empty entitlement set
 and re-sign the app when replacing a bundled copy.
 

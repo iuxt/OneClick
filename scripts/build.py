@@ -5,7 +5,6 @@ exec python3 "$0" "$@"
 # The opening block also supports `bash scripts/build.py`.
 
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import os
 from pathlib import Path
@@ -17,7 +16,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BUILD_DIR = ROOT / ".build/release"
-APP = "OneClick"
+APP = "Cat"
 EXTENSION = "FinderSyncExt"
 DERIVED_DATA = Path("DerivedData")
 BUILT_APP = DERIVED_DATA / "Build/Products/Release" / f"{APP}.app"
@@ -64,15 +63,15 @@ def run_logged(log_path, *args):
 
 def build_app(work_dir, log_path, version):
     derived_data = work_dir / DERIVED_DATA
-    update_public_key = os.environ.get("ONECLICK_UPDATE_PUBLIC_KEY", "")
     run_logged(
-        log_path, "/usr/bin/env", "-u", "GITLAB_TOKEN", "-u", "ONECLICK_UPDATE_SIGNING_KEY", "xcodebuild",
-        "build", "-project", "OneClick.xcodeproj", "-scheme", APP,
+        log_path, "/usr/bin/env", "-u", "GITLAB_TOKEN", "-u", "CAT_UPDATE_SIGNING_KEY",
+        "-u", "SPARKLE_PRIVATE_KEY", "xcodebuild",
+        "build", "-project", "Cat.xcodeproj", "-scheme", APP,
         "-configuration", "Release", "-derivedDataPath", derived_data,
         "-destination", "generic/platform=macOS", "ARCHS=arm64", "MACOSX_DEPLOYMENT_TARGET=27.0",
         "CODE_SIGNING_ALLOWED=NO", "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) RC_LOCAL_BUILD",
-        f"CURRENT_PROJECT_VERSION={datetime.now(timezone.utc):%Y%m%d%H%M}", f"MARKETING_VERSION={version}",
-        f"ONECLICK_UPDATE_PUBLIC_KEY={update_public_key}",
+        "-clonedSourcePackagesDirPath", log_path.parent / "SourcePackages",
+        f"MARKETING_VERSION={version}",
     )
     app = work_dir / BUILT_APP
     extension = app / f"Contents/PlugIns/{EXTENSION}.appex"
@@ -80,17 +79,18 @@ def build_app(work_dir, log_path, version):
         run("lipo", "-verify_arch", "arm64", bundle / "Contents/MacOS" / executable)
         with (bundle / "Contents/Info.plist").open("rb") as plist:
             info = plistlib.load(plist)
-            if info.get("CFBundleShortVersionString") != version:
+            if info.get("CFBundleShortVersionString") != version or info.get("CFBundleVersion") != version:
                 raise ValueError(f"{bundle.name} does not have release version {version}.")
-            if bundle == app and info.get("OneClickUpdatePublicKey", "") != update_public_key:
-                raise ValueError("The packaged app does not contain the configured update public key.")
     run(*script("verify-archive-document-types.py", app))
 
     signing_dir = work_dir / "Signing"
     run(*script("local-entitlements.py", ROOT, signing_dir))
     for bundle in (app, extension):
         (bundle / "Contents/embedded.provisionprofile").unlink(missing_ok=True)
-    for helper in ("7zz", "pigz", "oneclick-pgp"):
+    # Re-seal the framework after Xcode removes the headers during embedding.
+    run("codesign", "--force", "--options", "runtime", "--timestamp=none", "--sign", "-",
+        app / "Contents/Frameworks/Sparkle.framework")
+    for helper in ("7zz", "pigz", "cat-pgp"):
         run("codesign", "--force", "--options", "runtime", "--timestamp=none", "--sign", "-",
             "--entitlements", "Vendor/7zip/7zz.entitlements", app / "Contents/Helpers" / helper)
     for bundle, name in ((extension, EXTENSION), (app, APP)):
@@ -138,7 +138,7 @@ def package_app(build_dir, app, version):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build and package the OneClick macOS release.")
+    parser = argparse.ArgumentParser(description="Build and package the Cat macOS release.")
     parser.add_argument("--build-dir", type=Path, default=DEFAULT_BUILD_DIR, help="Build and package directory")
     parser.add_argument("--no-check", action="store_true", help="Skip the version consistency check")
     args = parser.parse_args()
@@ -148,7 +148,7 @@ def main():
         version = current_version()
         build_dir = args.build_dir.resolve()
         build_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="oneclick-release-") as directory:
+        with tempfile.TemporaryDirectory(prefix="cat-release-") as directory:
             work_dir = Path(directory)
             try:
                 app = build_app(work_dir, build_dir / "build.log", version)

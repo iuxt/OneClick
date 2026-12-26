@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unregister missing OneClick and RClick apps or this checkout's Xcode builds."""
+"""Unregister missing Cat and RClick apps or this checkout's Xcode builds."""
 
 import argparse
 from pathlib import Path
@@ -12,9 +12,9 @@ LSREGISTER = (
     "/System/Library/Frameworks/CoreServices.framework/Versions/Current/"
     "Frameworks/LaunchServices.framework/Support/lsregister"
 )
-APP_IDS = {"cn.wflixu.oneclick", "cn.wflixu.rclick"}
+APP_IDS = {"iuxt.cat", "cn.wflixu.rclick"}
 EXTENSION_IDS = {f"{identifier}.findersyncext" for identifier in APP_IDS}
-PROJECT_PATH = Path(__file__).resolve().parent.parent / "OneClick.xcodeproj"
+PROJECT_PATH = Path(__file__).resolve().parent.parent / "Cat.xcodeproj"
 RECORD_SEPARATOR = re.compile(r"(?m)^-{20,}$")
 BUNDLE_ID = re.compile(r"(?m)^identifier:[ \t]+(\S+)[ \t]*$")
 BUNDLE_PATH = re.compile(r"(?m)^path:[ \t]+(.+) \(0x[0-9a-fA-F]+\)[ \t]*$")
@@ -30,7 +30,7 @@ def is_missing(path):
 
 
 def is_project_build(app, installed_app):
-    # Xcode puts info.plist beside Build/Products/<configuration>/OneClick.app.
+    # Xcode puts info.plist beside Build/Products/<configuration>/Cat.app.
     if app.parent.parent.parts[-2:] != ("Build", "Products"):
         return False
     derived_data = app.parents[3]
@@ -95,7 +95,7 @@ def main():
         paths = sorted(app for app in registered_app_paths() if matches(app))
         if not paths:
             if args.keep_installed is None:
-                print("No stale OneClick or RClick extension registrations found.")
+                print("No stale Cat or RClick extension registrations found.")
             return
         for path in paths:
             if args.dry_run:
@@ -109,7 +109,7 @@ def main():
                 details = "\n".join(map(str, remaining))
                 parser.exit(1, f"Registrations remain:\n{details}\n")
             if installed_app is None:
-                print("No stale OneClick or RClick extension registrations remain.")
+                print("No stale Cat or RClick extension registrations remain.")
     except (OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Could not clean extension registrations: {error}\n")
 

@@ -1,6 +1,6 @@
 # IPC authentication
 
-OneClick and its Finder extension communicate over a local UNIX-domain stream.
+Cat and its Finder extension communicate over a local UNIX-domain stream.
 They do not store or read a communication key, and do not use the login Keychain.
 
 Each side obtains its peer's audit token from the connected socket using
@@ -17,9 +17,18 @@ local builds: their code requirements identify the installed code rather than a
 public shared secret. Updating the app requires restarting both processes so
 neither continues using requirements from the previous build.
 
-The host maintains a connection to each Finder extension process and broadcasts
-configuration/liveness updates to all of them. Extensions reconnect after a host
-restart and request current configuration. Blocking reads and writes run on
+Each Finder extension requests the current menu when it connects. The host
+replies to that connection and broadcasts subsequent settings changes. Every
+ten seconds, the extension sends its menu version in a heartbeat. The host
+replies to the sender and resends the current snapshot if the versions differ.
+A legacy heartbeat without a version still receives a liveness response.
+
+Menu versions are scoped to a connection. On disconnect the extension keeps
+its cached menu for offline actions and resets the version check so a restarted
+host can begin at version one. An oversized menu clears the cache and records
+its version, which prevents repeated delivery attempts on every heartbeat.
+
+Blocking reads and writes run on
 background queues, writes have a timeout, and frame sizes are bounded to 4 MiB.
 The limit applies to the final encoded frame. Finder reports oversized selections
 without sending partial requests. Each click acknowledgement carries the click
@@ -35,7 +44,7 @@ no extra networking permissions for this arrangement.
 
 The host runs without App Sandbox. Finder Sync extensions must remain sandboxed
 for macOS to load them. Local (`RC_LOCAL_BUILD`) builds use the
-`Library/Application Support/OneClickLocal` directory for the socket.
+`Library/Application Support/CatLocal` directory for the socket.
 `scripts/local-entitlements.py` grants only the extension file access to this
 directory and outbound access to the exact `ipc.sock` path. The host needs no
 sandbox exception to bind or connect. The rule uses `home-literal`, so release

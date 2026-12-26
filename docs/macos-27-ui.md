@@ -1,6 +1,6 @@
 # macOS 27 原生界面
 
-OneClick 使用 Xcode 27 / macOS 27 SDK 构建，主应用、Finder 扩展和测试的最低部署版本均为 macOS 27.0（Golden Gate）。界面继续使用 SwiftUI，未引入第三方 UI 库。应用入口、设置窗口与设置视图显式标注 `@available(macOS 27, *)`。
+Cat 使用 Xcode 27 / macOS 27 SDK 构建，主应用、Finder 扩展和测试的最低部署版本均为 macOS 27.0（Golden Gate）。界面继续使用 SwiftUI，未引入第三方 UI 库。应用入口、设置窗口与设置视图显式标注 `@available(macOS 27, *)`。
 
 ## 导航与窗口
 
@@ -29,7 +29,7 @@ OneClick 使用 Xcode 27 / macOS 27 SDK 构建，主应用、Finder 扩展和测
 
 ## 操作入口
 
-压缩、解压和 PGP 签名与加密通过访达菜单触发。打开关联的压缩包可以浏览和预览文件。隐藏菜单栏图标后，重新打开 OneClick 即可进入设置。
+压缩、解压和 PGP 签名与加密通过访达菜单触发。打开关联的压缩包可以浏览和预览文件。隐藏菜单栏图标后，重新打开 Cat 即可进入设置。
 
 ## 历史验证记录
 
@@ -40,7 +40,7 @@ OneClick 使用 Xcode 27 / macOS 27 SDK 构建，主应用、Finder 扩展和测
 构建命令：
 
 ```sh
-xcodebuild build -project OneClick.xcodeproj -scheme OneClick \
+xcodebuild build -project Cat.xcodeproj -scheme Cat \
   -configuration Debug -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO
 ```

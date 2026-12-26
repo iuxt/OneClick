@@ -10,7 +10,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD_DIR = ROOT / ".build"
-PROJECT_PATH = str(ROOT / "OneClick.xcodeproj")
+PROJECT_PATH = str(ROOT / "Cat.xcodeproj")
 DERIVED_DATA_DIRS = {
     "Build", "CompilationCache.noindex", "Index.noindex", "Logs",
     "ModuleCache.noindex", "SDKExplicitPrecompiledModules", "SDKStatCaches.noindex", "TestResults",

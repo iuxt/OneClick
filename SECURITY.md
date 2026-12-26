@@ -21,7 +21,7 @@ Instead, please report them via email to the project maintainers. We will respon
 When reporting a vulnerability, please include:
 
 - **Description** — What is the vulnerability and what is its potential impact?
-- **Steps to Reproduce** — A step-by-step guide, including specific macOS version and OneClick version.
+- **Steps to Reproduce** — A step-by-step guide, including specific macOS version and Cat version.
 - **Affected Components** — Which part of the app is vulnerable? (Main app, FinderSync Extension, IPC layer)
 - **Proof of Concept** — If possible, code or steps that demonstrate the issue.
 
@@ -41,13 +41,13 @@ We follow a coordinated disclosure process:
 4. We release the patched version.
 5. After the patch is released, we may publish a security advisory (CVE if applicable) crediting the reporter (if desired).
 
-## Security Considerations for OneClick
+## Security Considerations for Cat
 
-As a macOS Finder extension, OneClick has these security-sensitive areas:
+As a macOS Finder extension, Cat has these security-sensitive areas:
 
 - **File System Access** — The Finder Sync extension runs in App Sandbox. The main app runs outside App Sandbox and accesses files directly. macOS privacy controls and filesystem permissions apply when the app reads or writes files.
 - **Inter-Process Communication** — The main app and Finder extension use a local stream with mutual code-signature checks against the kernel-provided peer audit token. No communication keys or Keychain access are required. Versioned frames reject stale and replayed messages. See [IPC authentication](docs/ipc-security.md).
-- **Third-Party App Launching** — OneClick can launch external applications with custom arguments. Arguments are properly escaped to prevent injection.
+- **Third-Party App Launching** — Cat can launch external applications with custom arguments. Arguments are properly escaped to prevent injection.
 
 ## Responsible Disclosure Hall of Fame
 

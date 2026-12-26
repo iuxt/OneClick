@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="20pt" height="20pt" viewBox="0 0 20 20">
+  <title>Cat menu bar shortcut menu</title>
+  <desc>A pointer over the lower right corner of a two-line context menu.</desc>
+  <path d="M8.1 15.5H4.55Q1.8 15.5 1.8 12.75V5.6Q1.8 2.85 4.55 2.85H14.9Q17.65 2.85 17.65 5.6V8.65M5.1 6.45H13.95M5.1 9.85H8" stroke="#000" fill="none" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>
+  <path fill="#000" d="M10.03 9.76Q9.7 8.74 10.72 9.07L18.65 11.85Q19.53 12.16 18.68 12.55L15.98 13.7L18.44 16.18Q18.87 16.61 18.44 17.04L17.56 17.92Q17.14 18.35 16.7 17.93L14.2 15.41L13.03 18.09Q12.65 18.94 12.36 18.05Z"/>
+</svg>

@@ -63,16 +63,13 @@ jobs:
 
       - name: Build and Package
         if: steps.release.outputs.publish == 'true'
-        env:
-          ONECLICK_UPDATE_PUBLIC_KEY: ${{ vars.ONECLICK_UPDATE_PUBLIC_KEY }}
         run: bash scripts/build.py
 
-      - name: Verify Release Assets
+      - name: Sign Sparkle Appcast and Verify Release Assets
         if: steps.release.outputs.publish == 'true'
         id: assets
         env:
-          ONECLICK_UPDATE_PUBLIC_KEY: ${{ vars.ONECLICK_UPDATE_PUBLIC_KEY }}
-          ONECLICK_UPDATE_SIGNING_KEY: ${{ secrets.ONECLICK_UPDATE_SIGNING_KEY }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: python3 scripts/deploy.py assets >> "$GITHUB_OUTPUT"
 
       - name: Create Release
@@ -81,7 +78,7 @@ jobs:
         with:
           tag_name: ${{ steps.release.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: OneClick ${{ steps.release.outputs.tag }}
+          name: Cat ${{ steps.release.outputs.tag }}
           body_path: ${{ steps.assets.outputs.notes }}
           generate_release_notes: true
           fail_on_unmatched_files: true

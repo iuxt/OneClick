@@ -7,11 +7,11 @@ import sys
 
 app = pathlib.Path(sys.argv[1])
 for name, executable, sandboxed in [
-    ("OneClick", app, False),
+    ("Cat", app, False),
     ("FinderSyncExt", app / "Contents/PlugIns/FinderSyncExt.appex", True),
     ("7zz", app / "Contents/Helpers/7zz", False),
     ("pigz", app / "Contents/Helpers/pigz", False),
-    ("oneclick-pgp", app / "Contents/Helpers/oneclick-pgp", False),
+    ("cat-pgp", app / "Contents/Helpers/cat-pgp", False),
 ]:
     result = subprocess.run(["codesign", "--display", "--entitlements", "-", "--xml", str(executable)],
                             check=True, capture_output=True)

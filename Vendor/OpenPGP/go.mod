@@ -1,4 +1,4 @@
-module oneclick/openpgp
+module cat/openpgp
 
 go 1.26.0
 

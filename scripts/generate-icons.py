@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export OneClick's SVG mark to the macOS asset catalog.
+"""Export Cat's SVG mark to the macOS asset catalog.
 
 Requires CairoSVG. Install with `python3 -m pip install cairosvg`.
 Run from any directory: python3 scripts/generate-icons.py
@@ -15,7 +15,7 @@ import cairosvg
 
 ROOT = Path(__file__).resolve().parents[1]
 BRANDING = ROOT / "images/branding"
-ASSETS = ROOT / "OneClick/Assets.xcassets"
+ASSETS = ROOT / "Cat/Assets.xcassets"
 NS = "http://www.w3.org/2000/svg"
 ET.register_namespace("", NS)
 
@@ -33,11 +33,11 @@ def write_manifest(directory, images, **properties):
 
 
 def main():
-    mark = ET.parse(BRANDING / "oneclick-mark.svg").getroot()
+    mark = ET.parse(BRANDING / "cat-mark.svg").getroot()
     app = ET.Element(f"{{{NS}}}svg", {
         "width": "1024", "height": "1024", "viewBox": "0 0 256 256", "fill": "none",
     })
-    ET.SubElement(app, f"{{{NS}}}title").text = "OneClick app icon"
+    ET.SubElement(app, f"{{{NS}}}title").text = "Cat app icon"
     ET.SubElement(app, f"{{{NS}}}desc").text = "An orange tabby peeking over a warm porcelain tile."
     tile = {
         "x": "25", "y": "25", "width": "206", "height": "206",
@@ -58,7 +58,7 @@ def main():
     portrait = ET.SubElement(app, f"{{{NS}}}g", {"clip-path": "url(#tile)"})
     # Icon Composer supplies the macOS mask and margins. Map the same portrait
     # to the full tile, with one editable SVG per top-level group.
-    layers = ROOT / "OneClick/AppIcon.icon/Assets"
+    layers = ROOT / "Cat/AppIcon.icon/Assets"
     layers.mkdir(parents=True, exist_ok=True)
     for group in mark.findall(f"{{{NS}}}g"):
         portrait.append(copy.deepcopy(group))
@@ -74,19 +74,19 @@ def main():
         layer.append(copy.deepcopy(group))
         (layers / f"{group.attrib['id']}.svg").write_bytes(svg_bytes(layer))
     app_svg = svg_bytes(app)
-    (BRANDING / "oneclick-app-icon.svg").write_bytes(app_svg)
+    (BRANDING / "cat-app-icon.svg").write_bytes(app_svg)
 
     # PDFs retain vector geometry in the settings logo and menu bar.
     logo_dir = ASSETS / "Logo.imageset"
-    cairosvg.svg2pdf(bytestring=app_svg, write_to=str(logo_dir / "OneClick.pdf"))
-    write_manifest(logo_dir, [{"filename": "OneClick.pdf", "idiom": "universal"}],
+    cairosvg.svg2pdf(bytestring=app_svg, write_to=str(logo_dir / "Cat.pdf"))
+    write_manifest(logo_dir, [{"filename": "Cat.pdf", "idiom": "universal"}],
                    **{"preserves-vector-representation": True})
 
     # The SVG's dimensions in points set the menu bar image's native size.
-    mono_svg = (BRANDING / "oneclick-mark-mono.svg").read_bytes()
+    mono_svg = (BRANDING / "cat-mark-mono.svg").read_bytes()
     menu_dir = ASSETS / "MenuBar.imageset"
-    cairosvg.svg2pdf(bytestring=mono_svg, write_to=str(menu_dir / "OneClick.pdf"))
-    write_manifest(menu_dir, [{"filename": "OneClick.pdf", "idiom": "mac"}],
+    cairosvg.svg2pdf(bytestring=mono_svg, write_to=str(menu_dir / "Cat.pdf"))
+    write_manifest(menu_dir, [{"filename": "Cat.pdf", "idiom": "mac"}],
                    **{"preserves-vector-representation": True,
                       "template-rendering-intent": "template"})
 

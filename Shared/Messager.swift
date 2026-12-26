@@ -1,6 +1,6 @@
 //
 //  Messager.swift
-//  OneClick
+//  Cat
 //
 //  进程间通信（IPC）管理器
 //  Authenticated local stream + Codable protocol
@@ -183,14 +183,14 @@ enum ItemType: String, Codable {
 
 /// Logger for Messager operations
 private let logger = Logger(
-    subsystem: Bundle.main.bundleIdentifier ?? "OneClick",
+    subsystem: Bundle.main.bundleIdentifier ?? "Cat",
     category: "Messager"
 )
 
 // MARK: - 消息管理器
 
 /// 消息管理器 - 处理主程序和 Extension 之间的通信
-class Messager: @unchecked Sendable {
+final class Messager: @unchecked Sendable {
     struct Request {
         let id: UUID
         let connectionID: UUID
@@ -216,23 +216,20 @@ class Messager: @unchecked Sendable {
     private init() {
         isExtension = Bundle.main.bundleIdentifier?.hasSuffix(".FinderSyncExt") == true
         inbox = IPCInbox(direction: isExtension ? .mainToExtension : .extensionToMain)
-        // The menu bar and runtime can access shared before the app launch callback.
-        guard ProcessInfo.processInfo.environment["ONECLICK_TESTING"] != "1" else { return }
+    }
+
+    /// Register handlers before accepting any peer messages.
+    func start() {
+        guard !didAttemptTransportStartup else { return }
+        guard ProcessInfo.processInfo.environment["CAT_TESTING"] != "1" else { return }
         do {
             let transport = try LocalIPCTransport(isExtension: isExtension, receive: { [weak self] data, connectionID in
                 DispatchQueue.main.async { self?.receiveVerifiedFrame(data, from: connectionID) }
             }, connected: { [weak self] in
                 DispatchQueue.main.async {
                     guard let self else { return }
-                    if self.isExtension {
-                        self.requestMenuConfig()
-                    } else {
-                        self.sendRunningNotification()
-                        self.handlersLock.lock()
-                        let configuration = self.extensionToMainHandlers[.requestConfig]
-                        self.handlersLock.unlock()
-                        configuration?(nil, nil)
-                    }
+                    // The extension initiates the handshake once per connection.
+                    if self.isExtension { self.requestMenuConfig() }
                 }
             }, disconnected: { [weak self] in
                 DispatchQueue.main.async {
@@ -316,17 +313,19 @@ class Messager: @unchecked Sendable {
     // MARK: - 便捷方法
 
     /// 主程序发送菜单配置给 Extension
-    func sendMenuConfig(_ config: MenuConfigPayload) {
+    func sendMenuConfig(_ config: MenuConfigPayload, to connectionID: UUID?) {
         guard !isExtension else { return }
-        if send(direction: .mainToExtension, action: MainToExtensionAction.menuConfig.rawValue, data: config) == .tooLarge {
-            sendToExtension(.menuTooLarge, data: Optional<Int>.none)
+        if send(direction: .mainToExtension, action: MainToExtensionAction.menuConfig.rawValue, data: config, to: connectionID) == .tooLarge {
+            send(direction: .mainToExtension, action: MainToExtensionAction.menuTooLarge.rawValue,
+                 data: config.version, to: connectionID)
         }
     }
 
     /// 发送主程序启动通知
-    func sendRunningNotification(directories: [String] = []) {
-        let payload = RunningPayload(directories: directories)
-        sendToExtension(.running, data: payload)
+    func sendRunningNotification(to connectionID: UUID) {
+        guard !isExtension else { return }
+        send(direction: .mainToExtension, action: MainToExtensionAction.running.rawValue,
+             data: RunningPayload(), to: connectionID)
     }
 
     /// 发送主程序退出通知
@@ -342,8 +341,8 @@ class Messager: @unchecked Sendable {
     }
 
     /// Extension 发送心跳
-    func sendHeartbeat() {
-        sendToMain(.heartbeat, data: Optional<Int>.none)
+    func sendHeartbeat(menuVersion: Int?) {
+        sendToMain(.heartbeat, data: menuVersion ?? 0)
     }
 
     /// 请求菜单配置

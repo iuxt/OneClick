@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Localization sanity checks for OneClick's String Catalogs.
+"""Localization sanity checks for Cat's String Catalogs.
 
 Verifies, for every `Localizable.xcstrings` passed on the command line (or, by
 default, both catalogs of the project):
@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 DEFAULT_CATALOGS = (
-    "OneClick/Localizable.xcstrings",
+    "Cat/Localizable.xcstrings",
     "FinderSyncExt/Localizable.xcstrings",
 )
 

@@ -34,14 +34,14 @@ class VersionCommandTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
-        for name in ("scripts/version.py", "build.sh", "OneClick.xcodeproj/project.pbxproj",
-                     "OneClick/Info.plist", "FinderSyncExt/Info.plist"):
+        for name in ("scripts/version.py", "build.sh", "Cat.xcodeproj/project.pbxproj",
+                     "Cat/Info.plist", "FinderSyncExt/Info.plist"):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, destination)
         self.version = self.root / "VERSION"
         self.version.write_bytes(b"2.3.9\n")
-        self.project = self.root / "OneClick.xcodeproj/project.pbxproj"
+        self.project = self.root / "Cat.xcodeproj/project.pbxproj"
         text = self.project.read_text()
         # Use a fixed fixture version independent of future repository bumps.
         module = runpy.run_path(str(self.root / "scripts/version.py"))

@@ -13,13 +13,13 @@ has its own progress result, so a failed item does not stop the rest of the batc
 The matching **and Delete Originals** shortcuts test the finished archive before
 publishing it, then remove the selected sources only after verification succeeds.
 These shortcuts use the same compression exclusions and CPU thread setting.
-Before deleting, OneClick checks that every selected source is present in the
+Before deleting, Cat checks that every selected source is present in the
 archive and that the source tree has not changed since compression began. If
 exclusions omit any source, or coverage cannot be confirmed, the archive is kept
 and the entire original selection is retained with an explanation. Changed
 sources also stop deletion. Source directories are removed only when empty, so
 new files appearing during deletion are not recursively removed. If a selected
-folder is protected or contains a protected folder, OneClick keeps the entire
+folder is protected or contains a protected folder, Cat keeps the entire
 selection and reports why deletion was skipped.
 
 Select archives
@@ -33,9 +33,9 @@ contents have been extracted successfully. Failed or cancelled extraction keeps
 the original archive. Password prompts and batch processing work the same way as
 **Extract Here**. If deletion fails, the extracted folder remains available and
 the window displays the deletion error.
-For `.zip.001` and `.7z.001`, OneClick checks that the volume sizes add up to
+For `.zip.001` and `.7z.001`, Cat checks that the volume sizes add up to
 the exact size of the archive inside them. If an extra numbered file follows
-the last volume, or the set cannot be verified, OneClick keeps all the originals
+the last volume, or the set cannot be verified, Cat keeps all the originals
 and reports the problem. Files beyond a gap in the numbering are left alone.
 In Settings → Archive Tools → Archive Menu, choose which actions appear, reorder
 them, or collapse them into a submenu. Restore Defaults resets these choices
@@ -51,7 +51,7 @@ The operation window shows current activity, errors, and a
 Successful operations close automatically, including when **Verify After
 Compression** is enabled. Verification failures keep the window open to show the
 error; click **Done** to close it.
-Closing the window cancels unfinished work. OneClick reads source files and
+Closing the window cancels unfinished work. Cat reads source files and
 writes output directly. If access fails, check file permissions and macOS
 privacy settings for the source and destination.
 
@@ -147,9 +147,9 @@ Closing the browser cancels verification. Refreshing clears the result and reloa
 the preview if the selected entry still exists.
 
 Under **Archive Associations**, select any unassociated formats and click
-**Associate Selected Formats**. macOS may request consent. Launching OneClick
+**Associate Selected Formats**. macOS may request consent. Launching Cat
 does not change default handlers. Double-clicking an associated file opens its
-browser, including when OneClick was not running. Current associations and errors
+browser, including when Cat was not running. Current associations and errors
 are shown in settings. To change back, use Finder's Get Info → Open with →
 Change All. macOS may classify `.tar.gz` as GZIP rather than TGZ; use
 **Open Archive…** or Finder's Open With for these files.
@@ -219,7 +219,7 @@ ownership, ACLs, extended attributes, file flags or privileged permissions.
   TAR.LZMA, TAR.Z, JAR, WAR, APK, IPA, XPI, CAB, ISO, CPIO and CPGZ.
 - TAR-family extraction codecs depend on the libarchive version shipped with
   macOS; ZIP/7Z/RAR use the bundled 7-Zip version. Damaged archives or unsupported
-  codecs fail with a visible diagnostic. ZIP/7Z split sets created by OneClick can
+  codecs fail with a visible diagnostic. ZIP/7Z split sets created by Cat can
   be extracted from their `.001` file. RAR creation and other split-volume naming
   conventions are not offered. TAR.GZ does not support passwords or split volumes.
 - Single-file GZIP/BZIP2/XZ streams without a TAR container are not offered by

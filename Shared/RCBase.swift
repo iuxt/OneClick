@@ -1,6 +1,6 @@
 //
 //  RCBase.swift
-//  OneClick
+//  Cat
 //
 //  Created by 李旭 on 2024/9/26.
 //
@@ -408,7 +408,7 @@ struct ActionMenuItem: Codable {
 
 /// Menu item for creating new files
 struct NewFileMenuItem: Codable {
-    static let customFileId = "__oneclick_custom_new_file"
+    static let customFileId = "__cat_custom_new_file"
 
     let id: String
     let name: String

@@ -5,7 +5,7 @@ import plistlib
 import sys
 
 
-def local_entitlements(source, is_host, directory="/Library/Application Support/OneClickLocal"):
+def local_entitlements(source, is_host, directory="/Library/Application Support/CatLocal"):
     entitlements = dict(source)
     entitlements.pop("com.apple.security.application-groups", None)
     if is_host:
@@ -17,6 +17,9 @@ def local_entitlements(source, is_host, directory="/Library/Application Support/
                                    "com.apple.security.files.", "com.apple.security.network.",
                                    "com.apple.security.temporary-exception."))
         }
+        # An ad-hoc host has no Team ID to match a dynamically linked framework.
+        # Developer ID builds use the original entitlements and keep library validation.
+        entitlements["com.apple.security.cs.disable-library-validation"] = True
         return entitlements
     entitlements["com.apple.security.temporary-exception.files.home-relative-path.read-write"] = [directory + "/"]
     operations = "network-outbound"
@@ -32,8 +35,8 @@ def local_entitlements(source, is_host, directory="/Library/Application Support/
 if __name__ == "__main__":
     root, output = map(pathlib.Path, sys.argv[1:])
     output.mkdir(parents=True, exist_ok=True)
-    for name in ("OneClick", "FinderSyncExt"):
+    for name in ("Cat", "FinderSyncExt"):
         source = plistlib.loads((root / name / f"{name}.entitlements").read_bytes())
         (output / f"{name}.entitlements").write_bytes(
-            plistlib.dumps(local_entitlements(source, name == "OneClick"))
+            plistlib.dumps(local_entitlements(source, name == "Cat"))
         )

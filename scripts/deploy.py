@@ -2,15 +2,15 @@
 """Prepare a GitHub Release from VERSION and verify its packaged assets."""
 
 import argparse
-from base64 import b64encode
-import json
 import os
 from pathlib import Path
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
 from build import DEFAULT_BUILD_DIR, ROOT, checksum, current_version, package_names, script
@@ -19,10 +19,10 @@ from build import DEFAULT_BUILD_DIR, ROOT, checksum, current_version, package_na
 INSTALL_NOTES = """Apple Silicon (arm64), macOS 27 or later.
 
 This build uses ad-hoc signing and is not notarized by Apple.
-Download the DMG and drag OneClick to Applications. If macOS blocks the
+Download the DMG and drag Cat to Applications. If macOS blocks the
 first launch, follow [Apple's instructions](https://support.apple.com/en-gb/102445)
 to allow it in System Settings → Privacy & Security → Open Anyway.
-Then enable OneClick's Finder extension in System Settings.
+Then enable Cat's Finder extension in System Settings.
 
 This edition stores settings separately from Developer ID builds.
 """
@@ -52,61 +52,72 @@ def plan(before):
     print(f"publish=true\ntag={tag}")
 
 
-def sign_update_manifest(package, version, digest, public_key, private_key):
+RELEASES = "https://github.com/iuxt/Cat/releases"
+SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+
+
+def generate_appcast(package, version, tools, private_key):
     with ZipFile(package) as archive:
-        info = plistlib.loads(archive.read("OneClick.app/Contents/Info.plist"))
-    bundle_identifier = "cn.wflixu.oneclick"
-    if (info.get("CFBundleIdentifier") != bundle_identifier
+        info = plistlib.loads(archive.read("Cat.app/Contents/Info.plist"))
+    source = plistlib.loads((ROOT / "Cat/Info.plist").read_bytes())
+    if (info.get("CFBundleIdentifier") != "iuxt.cat"
+            or info.get("CFBundleVersion") != version
             or info.get("CFBundleShortVersionString") != version
-            or info.get("OneClickUpdatePublicKey") != public_key):
-        raise ValueError("The update package does not match the app, version and public key being published.")
+            or info.get("SUFeedURL") != f"{RELEASES}/latest/download/appcast.xml"
+            or info.get("SUPublicEDKey") != source["SUPublicEDKey"]
+            or not info.get("SURequireSignedFeed")):
+        raise ValueError("Unexpected application, version or Sparkle configuration in ZIP.")
 
-    key_data = private_key.encode("ascii")
-    derived_public_key = subprocess.check_output(
-        ["/usr/bin/openssl", "ec", "-pubout", "-param_enc", "named_curve", "-outform", "DER", "-passin", "pass:"],
-        input=key_data, stderr=subprocess.DEVNULL
-    )
-    # SubjectPublicKeyInfo for an uncompressed P-256 public key.
-    p256_header = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200")
-    if not derived_public_key.startswith(p256_header) or b64encode(derived_public_key).decode("ascii") != public_key:
-        raise ValueError("The update signing key must be a P-256 key matching ONECLICK_UPDATE_PUBLIC_KEY.")
-    manifest = json.dumps({
-        "version": version, "bundleIdentifier": bundle_identifier, "asset": package.name,
-        "size": package.stat().st_size, "sha256": digest,
-    }, separators=(",", ":")).encode("utf-8")
-    with tempfile.TemporaryDirectory(prefix="oneclick-manifest-") as directory:
-        payload = Path(directory) / "manifest.json"
-        payload.write_bytes(manifest)
-        signature = subprocess.check_output(
-            ["/usr/bin/openssl", "dgst", "-sha256", "-sign", "/dev/stdin", "-passin", "pass:", str(payload)],
-            input=key_data
+    # Isolate this ZIP from the DMG, previous appcasts and other releases.
+    prefix = f"{RELEASES}/download/v{version}/"
+    release_url = f"{RELEASES}/tag/v{version}"
+    with tempfile.TemporaryDirectory(dir=package.parent, prefix=".appcast-") as directory:
+        staging = Path(directory)
+        shutil.copyfile(package, staging / package.name)
+        (staging / package.with_suffix(".html").name).write_text(
+            f'<a href="{release_url}">Cat v{version} · GitHub Release Notes</a>', encoding="utf-8"
         )
-    output = package.with_name("oneclick-update.json")
-    output.write_text(json.dumps({
-        "manifest": b64encode(manifest).decode("ascii"),
-        "signature": b64encode(signature).decode("ascii"),
-    }), encoding="utf-8")
-    return output
+        feed = staging / "appcast.xml"
+        subprocess.run([
+            tools / "generate_appcast", "--ed-key-file", "-", "--download-url-prefix", prefix,
+            "--link", release_url, "--full-release-notes-url", release_url, staging,
+        ], input=private_key, stdout=sys.stderr, check=True)
+
+        channel = ET.parse(feed).find("channel")
+        item = channel.find("item") if channel is not None else None
+        enclosure = item.find("enclosure") if item is not None else None
+        if (enclosure is None or len(channel.findall("item")) != 1
+                or channel.findtext(SPARKLE + "bundleIdentifier") != info["CFBundleIdentifier"]
+                or item.findtext(SPARKLE + "version") != version
+                or enclosure.get("url") != prefix + package.name
+                or enclosure.get("length") != str(package.stat().st_size)
+                or not enclosure.get(SPARKLE + "edSignature")):
+            raise ValueError("Invalid Sparkle appcast. Check the release ZIP and signing key.")
+
+        verify = [tools / "sign_update", "--ed-key-file", "-", "--verify"]
+        subprocess.run([*verify, feed], input=private_key, stdout=sys.stderr, check=True)
+        subprocess.run([*verify, package, enclosure.get(SPARKLE + "edSignature")],
+                       input=private_key, stdout=sys.stderr, check=True)
+        return feed.replace(package.with_name("appcast.xml"))
 
 
-def assets(build_dir):
-    public_key = os.environ.get("ONECLICK_UPDATE_PUBLIC_KEY", "")
-    # Keep the signing secret out of every subprocess environment.
-    private_key = os.environ.pop("ONECLICK_UPDATE_SIGNING_KEY", "")
-    if bool(public_key) != bool(private_key):
-        raise ValueError("Configure both the update public key and signing key, or leave both empty.")
+def assets(build_dir, key_file):
+    # Pass the private key only via stdin to the Sparkle signing tools.
+    secret = os.environ.pop("SPARKLE_PRIVATE_KEY", "")
+    private_key = (key_file.read_bytes() if key_file else secret.encode("ascii")).strip()
+    if not private_key:
+        raise ValueError("Provide --ed-key-file or set the SPARKLE_PRIVATE_KEY Actions secret.")
     version = current_version()
-    names = package_names(version)
+    tools = build_dir / "SourcePackages/artifacts/sparkle/Sparkle/bin"
     files = []
-    for name in names:
+    for name in package_names(version):
         package = build_dir / "packages" / name
         digest = package.with_name(name + ".sha256")
-        expected = checksum(package)
-        if digest.read_text(encoding="ascii") != expected:
+        if digest.read_text(encoding="ascii") != checksum(package):
             raise ValueError(f"SHA-256 mismatch for {package}.")
         files.extend((package, digest))
-        if public_key and name.endswith(".app.zip"):
-            files.append(sign_update_manifest(package, version, expected.split()[0], public_key, private_key))
+        if name.endswith(".app.zip"):
+            files.append(generate_appcast(package, version, tools, private_key))
     notes = build_dir / "release-notes.md"
     notes.write_text(INSTALL_NOTES, encoding="utf-8")
     print(f"notes={notes}\nfiles<<EOF")
@@ -122,15 +133,16 @@ def main():
     planner.add_argument("--before", required=True, help="Commit before the push")
     verifier = commands.add_parser("assets", help="Verify packages and emit outputs for GitHub Actions")
     verifier.add_argument("--build-dir", type=Path, default=DEFAULT_BUILD_DIR)
+    verifier.add_argument("--ed-key-file", type=Path, help="Sparkle private key file for local signing")
     args = parser.parse_args()
     try:
         if args.command == "plan":
             plan(args.before)
         else:
-            assets(args.build_dir.resolve())
+            assets(args.build_dir.resolve(), args.ed_key_file)
     except subprocess.CalledProcessError as error:
         parser.exit(error.returncode, f"Release error: {error.cmd[0]} exited with status {error.returncode}.\n")
-    except (OSError, ValueError, KeyError, BadZipFile) as error:
+    except (OSError, ValueError, KeyError, BadZipFile, ET.ParseError, plistlib.InvalidFileException) as error:
         parser.exit(1, f"Release error: {error}\n")
 
 
